@@ -3,6 +3,20 @@ export const WIB_OFFSET_MS = 7 * 60 * 60 * 1000;
 
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
+export const getWibPeriod = (referenceDate = new Date()) => {
+  const wibDate = new Date(referenceDate.getTime() + WIB_OFFSET_MS);
+
+  return {
+    month: wibDate.getUTCMonth() + 1,
+    year: wibDate.getUTCFullYear(),
+  };
+};
+
+export const getWibMonthKey = (referenceDate = new Date()) => {
+  const { month, year } = getWibPeriod(referenceDate);
+  return `${year}-${String(month).padStart(2, "0")}`;
+};
+
 export const parsePositiveAmount = (value) => {
   const number = Number(value);
   const amount = Math.round(number);
@@ -38,13 +52,10 @@ export const parseFinanceDate = (value) => {
     return { ok: false, error: "Tanggal tidak valid" };
   }
 
-  const wibDate = new Date(date.getTime() + WIB_OFFSET_MS);
-
   return {
     ok: true,
     date,
-    month: wibDate.getUTCMonth() + 1,
-    year: wibDate.getUTCFullYear(),
+    ...getWibPeriod(date),
   };
 };
 
@@ -140,4 +151,3 @@ export const findOrCreateAllowanceForPeriod = async (
     throw error;
   }
 };
-

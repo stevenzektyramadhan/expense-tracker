@@ -5,6 +5,8 @@ import {
   MAX_FINANCE_AMOUNT,
   decrementAllowanceRemainingAtomically,
   findOrCreateAllowanceForPeriod,
+  getWibMonthKey,
+  getWibPeriod,
   parseFinanceDate,
   parsePositiveAmount,
   planExpenseBalanceChange,
@@ -159,3 +161,18 @@ test("Given a YYYY-MM-DD date or a timestamp near midnight WIB, When parsing wit
   assert.equal(nearMidnightWib.year, 2026);
 });
 
+test("Given instants around WIB month boundaries, When resolving allowance periods and summary keys, Then they use the WIB month independent of host timezone", () => {
+  const beforeNovember = new Date("2026-10-31T16:59:59.999Z");
+  const atNovember = new Date("2026-10-31T17:00:00.000Z");
+  const beforeJanuary = new Date("2026-12-31T16:59:59.999Z");
+  const atJanuary = new Date("2026-12-31T17:00:00.000Z");
+
+  assert.deepEqual(getWibPeriod(beforeNovember), { month: 10, year: 2026 });
+  assert.equal(getWibMonthKey(beforeNovember), "2026-10");
+  assert.deepEqual(getWibPeriod(atNovember), { month: 11, year: 2026 });
+  assert.equal(getWibMonthKey(atNovember), "2026-11");
+  assert.deepEqual(getWibPeriod(beforeJanuary), { month: 12, year: 2026 });
+  assert.equal(getWibMonthKey(beforeJanuary), "2026-12");
+  assert.deepEqual(getWibPeriod(atJanuary), { month: 1, year: 2027 });
+  assert.equal(getWibMonthKey(atJanuary), "2027-01");
+});

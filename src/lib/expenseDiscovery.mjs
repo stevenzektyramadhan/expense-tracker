@@ -1,3 +1,5 @@
+import { getWibPeriod, WIB_OFFSET_MS } from "./financeValidation.mjs";
+
 const DEFAULT_LIMIT = 20;
 const MAX_LIMIT = 50;
 const MAX_TEXT_LENGTH = 100;
@@ -58,9 +60,7 @@ export const parseExpenseDiscoveryQuery = (params, referenceDate = new Date()) =
   const limit = parseInteger(params, "limit", 1, MAX_LIMIT);
   if (!limit.ok) return limit;
 
-  const now = new Date(referenceDate);
-  const defaultMonth = now.getUTCMonth() + 1;
-  const defaultYear = now.getUTCFullYear();
+  const { month: defaultMonth, year: defaultYear } = getWibPeriod(new Date(referenceDate));
 
   return {
     ok: true,
@@ -90,8 +90,8 @@ export const buildExpenseDiscoveryQuery = (userId, filters) => {
 
   if (filters.period === "month") {
     where.date = {
-      gte: new Date(Date.UTC(filters.year, filters.month - 1, 1)),
-      lt: new Date(Date.UTC(filters.year, filters.month, 1)),
+      gte: new Date(Date.UTC(filters.year, filters.month - 1, 1) - WIB_OFFSET_MS),
+      lt: new Date(Date.UTC(filters.year, filters.month, 1) - WIB_OFFSET_MS),
     };
   }
   if (filters.category) where.category = filters.category;

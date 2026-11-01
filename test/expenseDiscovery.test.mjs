@@ -5,15 +5,16 @@ import {
   buildExpenseDiscoveryQuery,
   parseExpenseDiscoveryQuery,
 } from "../src/lib/expenseDiscovery.mjs";
+import { parseFinanceDate } from "../src/lib/financeValidation.mjs";
 
-test("Given no period parameters, When parsing discovery filters, Then the reference month is normalized as the default", () => {
-  const result = parseExpenseDiscoveryQuery(new URLSearchParams(), new Date("2026-10-05T12:00:00Z"));
+test("Given no period parameters at 01:00 WIB on a month rollover, When parsing discovery filters, Then the WIB month is the default", () => {
+  const result = parseExpenseDiscoveryQuery(new URLSearchParams(), new Date("2026-10-31T18:00:00.000Z"));
 
   assert.deepEqual(result, {
     ok: true,
     value: {
       period: "month",
-      month: 10,
+      month: 11,
       year: 2026,
       category: null,
       q: null,
@@ -85,8 +86,8 @@ test("Given trusted identity and untrusted query-like input, When building the P
     where: {
       user_id: "trusted-user-id",
       date: {
-        gte: new Date("2026-10-01T00:00:00.000Z"),
-        lt: new Date("2026-11-01T00:00:00.000Z"),
+        gte: new Date("2026-09-30T17:00:00.000Z"),
+        lt: new Date("2026-10-31T17:00:00.000Z"),
       },
       category: "Makan",
       amount: { gte: 1000, lte: 50000 },
@@ -98,4 +99,25 @@ test("Given trusted identity and untrusted query-like input, When building the P
     orderBy: [{ amount: "desc" }, { id: "desc" }],
     take: 7,
   });
+});
+
+test("Given November discovery filters, When building the Prisma query, Then the bounds cover the full WIB calendar month", () => {
+  const filters = parseExpenseDiscoveryQuery(
+    new URLSearchParams("period=month&month=11&year=2026"),
+  );
+
+  assert.equal(filters.ok, true);
+
+  const query = buildExpenseDiscoveryQuery("trusted-user-id", filters.value);
+
+  assert.deepEqual(query.where.date, {
+    gte: new Date("2026-10-31T17:00:00.000Z"),
+    lt: new Date("2026-11-30T17:00:00.000Z"),
+  });
+
+  const novemberFirst = parseFinanceDate("2026-11-01");
+  assert.equal(novemberFirst.ok, true);
+  assert.equal(novemberFirst.date.toISOString(), "2026-10-31T17:00:00.000Z");
+  assert.ok(novemberFirst.date >= query.where.date.gte);
+  assert.ok(novemberFirst.date < query.where.date.lt);
 });
