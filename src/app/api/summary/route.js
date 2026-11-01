@@ -26,8 +26,16 @@
 //          10,000 expenses → groupBy returns ~12 rows (one per month)
 // =============================================================================
 
+import { Prisma } from "@prisma/client";
 import prisma from "@/lib/prisma";
+import {
+  WIB_EXPENSE_MONTH_SQL,
+  WIB_EXPENSE_YEAR_SQL,
+} from "@/lib/summaryAggregation.mjs";
 import { requireAuthenticatedUser } from "@/lib/supabaseServer";
+
+const wibExpenseYearSql = Prisma.raw(WIB_EXPENSE_YEAR_SQL);
+const wibExpenseMonthSql = Prisma.raw(WIB_EXPENSE_MONTH_SQL);
 
 // =============================================================================
 // GET /api/summary - Get aggregated expense summary
@@ -95,13 +103,13 @@ export async function GET(req) {
     // Using $queryRaw for complex aggregations Prisma doesn't support natively
     const expensesByMonth = await prisma.$queryRaw`
       SELECT 
-        EXTRACT(YEAR FROM date)::int as year,
-        EXTRACT(MONTH FROM date)::int as month,
+        ${wibExpenseYearSql} as year,
+        ${wibExpenseMonthSql} as month,
         SUM(amount)::int as total,
         COUNT(id)::int as transaction_count
       FROM expenses
       WHERE user_id = ${user.id}
-      GROUP BY EXTRACT(YEAR FROM date), EXTRACT(MONTH FROM date)
+      GROUP BY ${wibExpenseYearSql}, ${wibExpenseMonthSql}
       ORDER BY year DESC, month DESC
     `;
 
@@ -139,13 +147,13 @@ export async function GET(req) {
     // This provides detailed category data per month for the pie chart
     const categoryByMonth = await prisma.$queryRaw`
       SELECT 
-        EXTRACT(YEAR FROM date)::int as year,
-        EXTRACT(MONTH FROM date)::int as month,
+        ${wibExpenseYearSql} as year,
+        ${wibExpenseMonthSql} as month,
         category,
         SUM(amount)::int as total
       FROM expenses
       WHERE user_id = ${user.id}
-      GROUP BY EXTRACT(YEAR FROM date), EXTRACT(MONTH FROM date), category
+      GROUP BY ${wibExpenseYearSql}, ${wibExpenseMonthSql}, category
       ORDER BY year DESC, month DESC, total DESC
     `;
 
