@@ -1,6 +1,7 @@
 import prisma, { transactionOptions } from "@/lib/prisma";
 import {
   findOrCreateAllowanceForPeriod,
+  getWibPeriod,
   parsePositiveAmount,
 } from "@/lib/financeValidation.mjs";
 import { requireAllowedMutationOrigin } from "@/lib/mutationOrigin";
@@ -14,10 +15,7 @@ const serializeAllowance = (allowance) => ({
   remaining: allowance.remaining.toString(),
 });
 
-const getCurrentPeriod = () => {
-  const now = new Date();
-  return { month: now.getMonth() + 1, year: now.getFullYear() };
-};
+const getCurrentPeriod = () => getWibPeriod();
 
 export async function POST(req) {
   try {
