@@ -16,6 +16,7 @@ import {
   getExpenseCsvFilename,
   getMonthDateRange,
 } from "@/lib/csvExport.mjs";
+import { resolveSelectedSummaryMonth } from "@/lib/summarySelection.mjs";
 import { formatCurrency, formatDate } from "@/lib/utils";
 
 const SUMMARY_LOAD_ERROR =
@@ -24,9 +25,6 @@ const SUMMARY_AUTH_ERROR =
   "Sesi Anda berakhir. Masuk kembali lalu coba lagi.";
 const EXPORT_ERROR =
   "Pengeluaran bulan ini belum dapat diekspor. Periksa koneksi lalu coba lagi.";
-
-const getExistingCurrentMonthKey = () =>
-  new Date().toISOString().slice(0, 7);
 
 function getSafeSummaryError({ message = "", status }) {
   if (
@@ -68,19 +66,6 @@ function normalizeSummaryPayload(payload) {
     monthlyData: payload.expensesByMonth,
     categoryByMonth: payload.categoryByMonth,
   };
-}
-
-function resolveSelectedMonth(monthlyData, currentSelection = "") {
-  if (monthlyData.some((month) => month.key === currentSelection)) {
-    return currentSelection;
-  }
-
-  const currentMonthKey = getExistingCurrentMonthKey();
-  if (monthlyData.some((month) => month.key === currentMonthKey)) {
-    return currentMonthKey;
-  }
-
-  return monthlyData[0]?.key || "";
 }
 
 export default function SummaryPage() {
@@ -133,7 +118,7 @@ export default function SummaryPage() {
 
       setSummaryData(normalizedData);
       setSelectedMonth((currentSelection) =>
-        resolveSelectedMonth(normalizedData.monthlyData, currentSelection),
+        resolveSelectedSummaryMonth(normalizedData.monthlyData, currentSelection),
       );
       setLoadState({ status: "success", message: "" });
     } catch (error) {
