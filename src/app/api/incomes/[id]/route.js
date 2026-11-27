@@ -82,7 +82,7 @@ const validateIncomeInput = (amount, source, note, date) => {
   const parsedDate = parseFinanceDate(date);
   if (!parsedDate.ok) return parsedDate;
 
-  const parsedSource = validateTextLength(source, 150, "Sumber pendapatan", { required: true });
+  const parsedSource = validateTextLength(source, 150, "Sumber pendapatan");
   if (!parsedSource.ok) return parsedSource;
 
   const parsedNote = validateTextLength(note, 500, "Catatan");
