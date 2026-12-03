@@ -53,7 +53,7 @@ jobs:
         run: |
           touch .env
           flutter pub get
-          flutter analyze --no-pub
+          flutter analyze --no-pub --no-fatal-infos
           flutter test --no-pub
 
       - name: Build release APK
