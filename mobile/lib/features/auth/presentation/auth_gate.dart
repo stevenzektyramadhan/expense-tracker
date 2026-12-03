@@ -6,6 +6,7 @@ import '../../dashboard/presentation/main_shell.dart';
 import 'auth_providers.dart';
 import 'login_screen.dart';
 import 'update_password_sheet.dart';
+import 'widgets/brand_logo.dart';
 
 /// Routes between [LoginScreen] and [MainShell] based on Supabase auth state.
 class AuthGate extends ConsumerWidget {
@@ -145,7 +146,14 @@ class _SplashLoadingView extends StatelessWidget {
   Widget build(BuildContext context) {
     return const Scaffold(
       body: Center(
-        child: CircularProgressIndicator(),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            BrandBadge(size: 80),
+            SizedBox(height: 20),
+            CircularProgressIndicator(),
+          ],
+        ),
       ),
     );
   }

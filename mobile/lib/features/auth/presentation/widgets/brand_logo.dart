@@ -34,7 +34,7 @@ class BrandTitle extends StatelessWidget {
 }
 
 class BrandBadge extends StatelessWidget {
-  const BrandBadge({super.key, this.size = 56});
+  const BrandBadge({super.key, this.size = 68});
 
   final double size;
 
@@ -45,14 +45,17 @@ class BrandBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: p.primarySoft,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.primary.withValues(alpha: 0.2)),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: p.border),
       ),
-      child: Icon(
-        Icons.account_balance_wallet_rounded,
-        color: p.primaryStrong,
-        size: size * 0.5,
+      clipBehavior: Clip.antiAlias,
+      child: Image.asset(
+        'assets/images/kitecatat_logo.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.high,
       ),
     );
   }
