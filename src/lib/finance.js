@@ -55,5 +55,7 @@ export const getExpensesForPeriod = (expenses, frequency) => {
 };
 
 export const getPeriodLabel = (frequency) => {
-  return frequency === "weekly" ? "Minggu Ini" : "Bulan Ini";
+  if (frequency === "weekly") return "Minggu Ini";
+  if (frequency === "semester") return "Semester Ini";
+  return "Bulan Ini";
 };

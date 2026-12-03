@@ -32,11 +32,11 @@ export const transactionOptions = {
 };
 
 const prismaClientSingleton = () => {
-  // ponytail: cap serverless pool at max: 3 to avoid exhausting Supabase pooler limits; tune via env if traffic grows
+  // ponytail: keep serverless pool capped at 3 in prod, allow 6 in local dev so parallel mobile tabs don't queue
   const pool = new Pool({
     connectionString: connectionString,
-    max: 3,
-    idleTimeoutMillis: 10_000,
+    max: process.env.NODE_ENV === "production" ? 3 : 6,
+    idleTimeoutMillis: 60_000,
     connectionTimeoutMillis: 10_000,
   });
 

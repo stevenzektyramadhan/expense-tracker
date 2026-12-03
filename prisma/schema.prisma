@@ -55,12 +55,16 @@ model allowances {
   user_id    String?   @db.Uuid
   month      Int
   year       Int
+  end_month  Int?
+  end_year   Int?
+  start_ym   Int?
+  end_ym     Int?
   
   // Numeric(12,2) -> Di Prisma jadi Decimal
   amount     Decimal   @db.Decimal(12, 2)
   remaining  Decimal   @db.Decimal(12, 2)
   
-  // Budget frequency: 'weekly' or 'monthly'
+  // Budget frequency: 'weekly', 'monthly', or 'semester'
   frequency  String    @default("monthly") @db.VarChar(10)
   
   // Timestamp with time zone
@@ -72,6 +76,7 @@ model allowances {
 
   @@unique([user_id, month, year])
   @@index([user_id, year, month])
+  @@index([user_id, start_ym, end_ym])
 }
 
 model additional_incomes {

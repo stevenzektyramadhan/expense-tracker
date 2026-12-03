@@ -4,9 +4,14 @@ import test from "node:test";
 import {
   MAX_FINANCE_AMOUNT,
   decrementAllowanceRemainingAtomically,
+  findAllowanceCoveringPeriod,
+  findLinkedTransactionsOutsideRange,
   findOrCreateAllowanceForPeriod,
+  findOverlappingAllowance,
+  getAllowanceRange,
   getWibMonthKey,
   getWibPeriod,
+  parseAllowanceRange,
   parseFinanceDate,
   parsePositiveAmount,
   planExpenseBalanceChange,
@@ -175,4 +180,93 @@ test("Given instants around WIB month boundaries, When resolving allowance perio
   assert.equal(getWibMonthKey(beforeJanuary), "2026-12");
   assert.deepEqual(getWibPeriod(atJanuary), { month: 1, year: 2027 });
   assert.equal(getWibMonthKey(atJanuary), "2027-01");
+});
+
+test("Given semester allowance parameters, When parsing range, Then default 6-month cross-year span and bounds are validated", () => {
+  const defaultSpan = parseAllowanceRange({
+    frequency: "semester",
+    fallbackPeriod: { month: 12, year: 2026 },
+  });
+  assert.deepEqual(defaultSpan, {
+    ok: true,
+    frequency: "semester",
+    month: 12,
+    year: 2026,
+    endMonth: 5,
+    endYear: 2027,
+    startYm: 202612,
+    endYm: 202705,
+  });
+
+  const singleMonthSemester = parseAllowanceRange({
+    frequency: "semester",
+    startMonth: 12,
+    startYear: 2026,
+    endMonth: 12,
+    endYear: 2026,
+    fallbackPeriod: { month: 12, year: 2026 },
+  });
+  assert.equal(singleMonthSemester.ok, false);
+
+  const tooLongSemester = parseAllowanceRange({
+    frequency: "semester",
+    startMonth: 1,
+    startYear: 2026,
+    endMonth: 1,
+    endYear: 2027,
+    fallbackPeriod: { month: 1, year: 2026 },
+  });
+  assert.equal(tooLongSemester.ok, false);
+});
+
+test("Given existing allowances and linked transactions, When checking overlap and outside range, Then semester boundaries are enforced", async () => {
+  const rows = [
+    { id: "a-dec", user_id: "u1", month: 12, year: 2026, end_month: 5, end_year: 2027, start_ym: 202612, end_ym: 202705 },
+    { id: "a-legacy", user_id: "u1", month: 8, year: 2026 },
+  ];
+
+  assert.deepEqual(getAllowanceRange(rows[1]), {
+    startMonth: 8,
+    startYear: 2026,
+    endMonth: 8,
+    endYear: 2026,
+    startYm: 202608,
+    endYm: 202608,
+  });
+
+  const tx = {
+    allowances: {
+      findFirst: async ({ where }) => {
+        const target = where.OR[0].start_ym.lte;
+        return rows.find((r) => {
+          const range = getAllowanceRange(r);
+          return range.startYm <= target && range.endYm >= target;
+        }) ?? null;
+      },
+      findMany: async ({ where }) =>
+        rows.filter((r) => !where.id?.not || r.id !== where.id.not),
+    },
+    expenses: {
+      findMany: async () => [{ date: new Date("2027-02-15T05:00:00.000Z") }],
+    },
+    additional_incomes: {
+      findMany: async () => [],
+    },
+  };
+
+  const febMatch = await findAllowanceCoveringPeriod(tx, "u1", { month: 2, year: 2027 });
+  assert.equal(febMatch?.id, "a-dec");
+
+  const overlapWithLegacy = await findOverlappingAllowance(tx, "u1", {
+    startYm: 202608,
+    endYm: 202701,
+    excludeAllowanceId: "a-dec",
+  });
+  assert.equal(overlapWithLegacy?.id, "a-legacy");
+
+  const hasOutside = await findLinkedTransactionsOutsideRange(tx, "u1", "a-dec", {
+    startYm: 202612,
+    endYm: 202612,
+  });
+  assert.equal(hasOutside, true);
 });

@@ -248,24 +248,61 @@ export const selectFilteredTransactions = (transactions, filters) => {
   return sortTransactions(searchedTransactions, filters.sort);
 };
 
+export const getAllowancePeriodBounds = (allowance, referenceDate) => {
+  const date = parseLocalDashboardDate(referenceDate);
+
+  if (allowance?.frequency === "semester") {
+    const startYear = Number(allowance.year);
+    const startMonth = Number(allowance.month);
+    const endYear = Number(allowance.end_year ?? allowance.year);
+    const endMonth = Number(allowance.end_month ?? allowance.month);
+    if (
+      Number.isInteger(startYear) &&
+      Number.isInteger(startMonth) &&
+      Number.isInteger(endYear) &&
+      Number.isInteger(endMonth)
+    ) {
+      return {
+        start: new Date(startYear, startMonth - 1, 1),
+        end: new Date(endYear, endMonth, 0, 23, 59, 59, 999),
+      };
+    }
+  }
+
+  if (allowance?.frequency === "weekly") {
+    return {
+      start: startOfWeek(date, { weekStartsOn: 1 }),
+      end: endOfWeek(date, { weekStartsOn: 1 }),
+    };
+  }
+
+  return {
+    start: startOfMonth(date),
+    end: endOfMonth(date),
+  };
+};
+
 export const selectCurrentAllowancePeriodTransactions = (
   transactions,
   frequency,
-  referenceDate
+  referenceDate,
+  allowance = null
 ) => {
   if (!Array.isArray(transactions)) return [];
 
   const date = parseLocalDashboardDate(referenceDate);
   const interval =
-    frequency === "weekly"
-      ? {
-          start: startOfWeek(date, { weekStartsOn: 1 }),
-          end: endOfWeek(date, { weekStartsOn: 1 }),
-        }
-      : {
-          start: startOfMonth(date),
-          end: endOfMonth(date),
-        };
+    allowance !== null
+      ? getAllowancePeriodBounds(allowance, referenceDate)
+      : frequency === "weekly"
+        ? {
+            start: startOfWeek(date, { weekStartsOn: 1 }),
+            end: endOfWeek(date, { weekStartsOn: 1 }),
+          }
+        : {
+            start: startOfMonth(date),
+            end: endOfMonth(date),
+          };
 
   return transactions.filter((transaction) => {
     const transactionDate = parseLocalDashboardDate(transaction.date);
@@ -484,7 +521,8 @@ export const selectDashboardMetrics = ({
       ? selectCurrentAllowancePeriodTransactions(
           expenses,
           currentFrequency,
-          referenceDate
+          referenceDate,
+          allowance
         )
       : null;
   const currentAllowancePeriodAdditionalIncome =

@@ -8,6 +8,7 @@ import {
   normalizeExpenseDiscoveryPayload,
   normalizeDashboardFilters,
   parseLocalDashboardDate,
+  selectDashboardMetrics,
   selectFrequentExpenseCategories,
   selectLargestMonthlyExpenseCategory,
   selectSevenDayExpenseComparison,
@@ -178,4 +179,37 @@ test("seven-day comparison suppresses incomplete windows", () => {
     null
   );
   assert.equal(selectLargestMonthlyExpenseCategory([], "2026-10-06"), null);
+});
+
+test("semester allowance metrics aggregate spending across all months in the semester range", () => {
+  const allowance = {
+    id: "a-sem",
+    frequency: "semester",
+    month: 12,
+    year: 2026,
+    end_month: 5,
+    end_year: 2027,
+    amount: 6_500_000,
+    remaining: 5_900_000,
+  };
+  const expenses = [
+    { amount: 200_000, date: "2026-11-30" },
+    { amount: 300_000, date: "2026-12-10" },
+    { amount: 300_000, date: "2027-02-15" },
+    { amount: 150_000, date: "2027-06-01" },
+  ];
+  const metrics = selectDashboardMetrics({
+    allowance,
+    additionalIncomes: [{ amount: 500_000, date: "2027-01-10" }],
+    expenses,
+    filteredExpenses: expenses,
+    allowanceStatus: "success",
+    incomeStatus: "success",
+    expenseStatus: "success",
+    referenceDate: "2027-02-15",
+  });
+
+  assert.equal(metrics.currentAllowancePeriodSpending, 600_000);
+  assert.equal(metrics.currentAllowancePeriodTransactionCount, 2);
+  assert.equal(metrics.baseAllowanceDisplay, 6_000_000);
 });

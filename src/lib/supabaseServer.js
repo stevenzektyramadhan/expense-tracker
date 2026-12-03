@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { createBearerAuthResolver } from "@/lib/bearerAuthCache.mjs";
 import { selectAuthenticatedUser } from "@/lib/mutationSecurity.mjs";
 
 export async function createSupabaseServerClient() {
@@ -38,6 +39,32 @@ const supabasePublicClient = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
 );
 
+const globalForAuthCache = globalThis;
+
+const resolveBearerUser =
+  globalForAuthCache.__kiteCatatBearerAuthResolver ??
+  createBearerAuthResolver({
+    ttlMs: 30_000,
+    verifyFn: async (token) => {
+      const { data, error } = await supabasePublicClient.auth.getClaims(token);
+      const claims = data?.claims;
+      if (error || !claims?.sub) {
+        return null;
+      }
+      return {
+        id: claims.sub,
+        email: claims.email ?? null,
+        role: claims.role ?? null,
+        aud: claims.aud ?? null,
+        user_metadata: claims.user_metadata ?? {},
+      };
+    },
+  });
+
+if (process.env.NODE_ENV !== "production") {
+  globalForAuthCache.__kiteCatatBearerAuthResolver = resolveBearerUser;
+}
+
 const getBearerToken = (request) => {
   const authHeader = request?.headers?.get("authorization") || request?.headers?.get("Authorization");
   if (!authHeader) return null;
@@ -51,12 +78,9 @@ const getBearerToken = (request) => {
 export async function requireAuthenticatedUser(request) {
   const bearerToken = getBearerToken(request);
   if (bearerToken) {
-    const {
-      data: { user: bearerUser },
-      error: bearerError,
-    } = await supabasePublicClient.auth.getUser(bearerToken);
+    const bearerUser = await resolveBearerUser(bearerToken);
 
-    if (!bearerError && bearerUser) {
+    if (bearerUser) {
       return { ...selectAuthenticatedUser(bearerUser, null), errorResponse: null };
     }
   }

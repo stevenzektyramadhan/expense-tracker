@@ -119,6 +119,26 @@ function BreakdownValue({
   );
 }
 
+const SHORT_MONTHS_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+const formatShortMonthYear = (month, year) => {
+  const label = SHORT_MONTHS_ID[(Number(month) - 1) % 12] || String(month);
+  return `${label} ${year}`;
+};
+
 export default function FinancialOverview({
   allowance,
   metrics,
@@ -129,8 +149,19 @@ export default function FinancialOverview({
   onRetryIncomes,
 }) {
   const allowanceStatus = requestState.allowance.status;
-  const periodLabel =
-    allowance?.frequency === "weekly" ? "Minggu ini" : "Bulan ini";
+  const isSemester = allowance?.frequency === "semester";
+  const periodLabel = isSemester
+    ? "Semester ini"
+    : allowance?.frequency === "weekly"
+      ? "Minggu ini"
+      : "Bulan ini";
+  const semesterRangeLabel =
+    isSemester && allowance?.month && allowance?.year
+      ? `${formatShortMonthYear(allowance.month, allowance.year)} – ${formatShortMonthYear(
+          allowance.end_month ?? allowance.month,
+          allowance.end_year ?? allowance.year,
+        )}`
+      : null;
   const hasAllowanceValue =
     Boolean(allowance) &&
     (allowanceStatus === "success" || allowanceStatus === "loading");
@@ -167,6 +198,18 @@ export default function FinancialOverview({
 
   const isOverBudget = hasUsageIndicator && allowanceRemaining < 0;
   const isLowRemaining = !isOverBudget && remainingPercent <= 20;
+
+  let semesterMonthlySafe = null;
+  if (isSemester && hasUsageIndicator && allowanceRemaining > 0) {
+    const now = new Date();
+    const endYear = Number(allowance?.end_year ?? allowance?.year ?? now.getFullYear());
+    const endMonth = Number(allowance?.end_month ?? allowance?.month ?? now.getMonth() + 1);
+    const remainingMonths = Math.max(
+      1,
+      (endYear - now.getFullYear()) * 12 + (endMonth - (now.getMonth() + 1)) + 1,
+    );
+    semesterMonthlySafe = Math.round(allowanceRemaining / remainingMonths);
+  }
 
   const progressClass = isOverBudget
     ? "bg-[var(--color-expense)]"
@@ -220,7 +263,7 @@ export default function FinancialOverview({
                       Sisa uang saku
                     </h2>
                     <span className="rounded-[var(--radius-pill)] bg-[var(--color-surface-subtle)] px-2 py-0.5 text-[0.6875rem] font-semibold text-[var(--color-text-muted)]">
-                      {periodLabel}
+                      {semesterRangeLabel ? `${periodLabel} · ${semesterRangeLabel}` : periodLabel}
                     </span>
                   </div>
                 </div>
@@ -290,6 +333,20 @@ export default function FinancialOverview({
                     className="font-bold text-[var(--color-text)]"
                     style={wrappingAmountStyle}
                   />
+                  {semesterMonthlySafe !== null ? (
+                    <>
+                      {" · "}
+                      <span>
+                        Batas aman{" "}
+                        <CurrencyAmount
+                          amount={semesterMonthlySafe}
+                          showSign={false}
+                          className="font-semibold text-[var(--color-primary-strong)]"
+                        />
+                        /bulan
+                      </span>
+                    </>
+                  ) : null}
                 </p>
               </div>
             )}

@@ -1,5 +1,6 @@
 import prisma from "@/lib/prisma";
 import { buildCategoryBudgetPeriodRange } from "@/lib/categoryBudget.mjs";
+import { findAllowanceCoveringPeriod } from "@/lib/financeValidation.mjs";
 import {
   buildDeterministicAdvice,
   buildSafeAdvicePromptPayload,
@@ -120,10 +121,7 @@ export async function GET(req) {
       prevAggregate,
       smallExpenseAggregate,
     ] = await Promise.all([
-      prisma.allowances.findFirst({
-        where: { user_id: user.id, year, month },
-        select: { amount: true, remaining: true, frequency: true },
-      }),
+      findAllowanceCoveringPeriod(prisma, user.id, { month, year }),
       prisma.expenses.groupBy({
         by: ["category"],
         where: {

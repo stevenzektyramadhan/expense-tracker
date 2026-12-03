@@ -117,8 +117,8 @@ export async function PUT(req, { params }) {
       });
       if (!existingIncome) return { status: 404, payload: { error: "Income not found" } };
 
-      const isSamePeriod = existingIncome.date.getMonth() === input.date.date.getMonth()
-        && existingIncome.date.getFullYear() === input.date.date.getFullYear();
+      const targetAllowance = await resolveAllowanceForDate(tx, user.id, input.date);
+      const isSamePeriod = targetAllowance.id === existingIncome.allowance_id;
 
       if (isSamePeriod) {
         const allowance = await applyAllowanceDelta(
@@ -151,7 +151,6 @@ export async function PUT(req, { params }) {
       );
       if (rollback.status !== 200) return rollback;
 
-      const targetAllowance = await resolveAllowanceForDate(tx, user.id, input.date);
       const allowance = await applyAllowanceDelta(tx, user.id, targetAllowance.id, input.amount);
       if (allowance.status !== 200) return allowance;
 
