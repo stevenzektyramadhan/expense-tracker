@@ -357,9 +357,11 @@ export default function DashboardRoute() {
         onSaved={() => {
           setAllowanceModalOpen(false);
           refreshAllowance();
+          refreshIncomes();
         }}
         initialAmount={allowance && baseAllowance !== null ? baseAllowance : 0}
         initialFrequency={allowance?.frequency || "monthly"}
+        initialAllowance={allowance}
       />
     </>
   );

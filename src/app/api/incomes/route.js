@@ -20,9 +20,9 @@ const parseYear = (value) => {
   return parsed;
 };
 
-const buildPeriodRange = (month, year) => ({
+const buildPeriodRange = (month, year, endMonth = month, endYear = year) => ({
   start: new Date(year, month - 1, 1),
-  end: new Date(year, month, 1),
+  end: new Date(endYear, endMonth, 1),
 });
 
 const resolveAllowanceForDate = async (tx, userId, { month, year }) => {
@@ -59,9 +59,23 @@ export async function GET(req) {
 
     const { searchParams } = new URL(req.url);
     const now = new Date();
-    const month = parseMonth(searchParams.get("month")) || now.getMonth() + 1;
-    const year = parseYear(searchParams.get("year")) || now.getFullYear();
-    const { start, end } = buildPeriodRange(month, year);
+    const month =
+      parseMonth(searchParams.get("startMonth")) ||
+      parseMonth(searchParams.get("month")) ||
+      now.getMonth() + 1;
+    const year =
+      parseYear(searchParams.get("startYear")) ||
+      parseYear(searchParams.get("year")) ||
+      now.getFullYear();
+    const endMonth = parseMonth(searchParams.get("endMonth")) || month;
+    const endYear = parseYear(searchParams.get("endYear")) || year;
+    const isValidOrder = endYear > year || (endYear === year && endMonth >= month);
+    const { start, end } = buildPeriodRange(
+      month,
+      year,
+      isValidOrder ? endMonth : month,
+      isValidOrder ? endYear : year,
+    );
 
     const incomes = await prisma.additional_incomes.findMany({
       where: { user_id: user.id, date: { gte: start, lt: end } },

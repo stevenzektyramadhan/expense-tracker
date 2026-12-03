@@ -285,6 +285,40 @@ export default function useDashboardData({ userId }) {
     }
   }, [discoveryFilters, userId]);
 
+  const allowance =
+    allowanceResource.userId === userId ? allowanceResource.data : null;
+
+  const incomePeriodRange = useMemo(() => {
+    if (allowance?.frequency === "semester") {
+      const startMonth = Number(allowance.month);
+      const startYear = Number(allowance.year);
+      const endMonth = Number(allowance.end_month ?? allowance.month);
+      const endYear = Number(allowance.end_year ?? allowance.year);
+      if (
+        Number.isInteger(startMonth) &&
+        Number.isInteger(startYear) &&
+        Number.isInteger(endMonth) &&
+        Number.isInteger(endYear)
+      ) {
+        return { startMonth, startYear, endMonth, endYear };
+      }
+    }
+    return {
+      startMonth: currentAllowancePeriod.month,
+      startYear: currentAllowancePeriod.year,
+      endMonth: currentAllowancePeriod.month,
+      endYear: currentAllowancePeriod.year,
+    };
+  }, [
+    allowance?.end_month,
+    allowance?.end_year,
+    allowance?.frequency,
+    allowance?.month,
+    allowance?.year,
+    currentAllowancePeriod.month,
+    currentAllowancePeriod.year,
+  ]);
+
   const loadIncomes = useCallback(async () => {
     if (!userId) return;
 
@@ -292,8 +326,14 @@ export default function useDashboardData({ userId }) {
     setIncomeRequest(createRequestState(userId, REQUEST_LOADING));
 
     try {
+      const query =
+        incomePeriodRange.startYear !== incomePeriodRange.endYear ||
+        incomePeriodRange.startMonth !== incomePeriodRange.endMonth
+          ? `startMonth=${incomePeriodRange.startMonth}&startYear=${incomePeriodRange.startYear}&endMonth=${incomePeriodRange.endMonth}&endYear=${incomePeriodRange.endYear}`
+          : `month=${incomePeriodRange.startMonth}&year=${incomePeriodRange.startYear}`;
+
       const response = await authenticatedFetch(
-        `/api/incomes?month=${currentAllowancePeriod.month}&year=${currentAllowancePeriod.year}`,
+        `/api/incomes?${query}`,
         { signal: controller.signal }
       );
       const payload = await response.json().catch(() => null);
@@ -327,7 +367,13 @@ export default function useDashboardData({ userId }) {
         )
       );
     }
-  }, [currentAllowancePeriod.month, currentAllowancePeriod.year, userId]);
+  }, [
+    incomePeriodRange.endMonth,
+    incomePeriodRange.endYear,
+    incomePeriodRange.startMonth,
+    incomePeriodRange.startYear,
+    userId,
+  ]);
 
   useEffect(() => {
     setFilters(createDashboardFilters(referenceDate));
@@ -409,8 +455,6 @@ export default function useDashboardData({ userId }) {
   );
   const visibleIncomeRequest = getVisibleRequestState(incomeRequest, userId);
 
-  const allowance =
-    allowanceResource.userId === userId ? allowanceResource.data : null;
   const expenses =
     expenseResource.userId === userId ? expenseResource.data : null;
   const discoveryResultResource =

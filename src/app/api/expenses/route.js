@@ -1,6 +1,7 @@
 import prisma, { transactionOptions } from "@/lib/prisma";
 import {
   decrementAllowanceRemainingAtomically,
+  findAllowanceCoveringPeriod,
   parseFinanceDate,
   parsePositiveAmount,
   planExpenseBalanceChange,
@@ -85,12 +86,9 @@ export async function POST(req) {
     if (receipt?.error) return new Response(JSON.stringify({ error: receipt.error }), { status: 400 });
 
     const expense = await prisma.$transaction(async (tx) => {
-      const allowance = await tx.allowances.findFirst({
-        where: {
-          user_id: user.id,
-          month: input.date.month,
-          year: input.date.year,
-        },
+      const allowance = await findAllowanceCoveringPeriod(tx, user.id, {
+        month: input.date.month,
+        year: input.date.year,
       });
 
       if (!allowance) {
@@ -193,12 +191,9 @@ export async function PUT(req) {
             where: { id: existingExpense.allowance_id, user_id: user.id },
           })
         : null;
-      const targetAllowance = await tx.allowances.findFirst({
-        where: {
-          user_id: user.id,
-          month: input.date.month,
-          year: input.date.year,
-        },
+      const targetAllowance = await findAllowanceCoveringPeriod(tx, user.id, {
+        month: input.date.month,
+        year: input.date.year,
       });
 
       if (!targetAllowance) {

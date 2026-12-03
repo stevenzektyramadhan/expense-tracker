@@ -84,9 +84,23 @@ export const computeFinancialSnapshot = ({
 
   const allowanceAmount = allowance ? Number(allowance.amount) || 0 : null;
   const allowanceRemaining = allowance ? Number(allowance.remaining) || 0 : null;
+  let safeDays = remainingDays;
+  if (
+    allowance?.frequency === "semester" &&
+    isCurrentMonth &&
+    Number.isInteger(Number(allowance.end_year)) &&
+    Number.isInteger(Number(allowance.end_month))
+  ) {
+    const endYear = Number(allowance.end_year);
+    const endMonth = Number(allowance.end_month);
+    const periodEndUtc = Date.UTC(endYear, endMonth, 0);
+    const currentDayUtc = Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate());
+    const daysLeftInSemester = Math.max(0, Math.round((periodEndUtc - currentDayUtc) / (24 * 60 * 60 * 1000)));
+    safeDays = daysLeftInSemester;
+  }
   const safeDailyAllowance =
-    allowanceRemaining !== null && remainingDays > 0
-      ? Math.max(0, Math.floor(allowanceRemaining / remainingDays))
+    allowanceRemaining !== null && safeDays > 0
+      ? Math.max(0, Math.floor(allowanceRemaining / safeDays))
       : null;
   const projectedRunwayDays =
     allowanceRemaining !== null && dailyBurnRate > 0
