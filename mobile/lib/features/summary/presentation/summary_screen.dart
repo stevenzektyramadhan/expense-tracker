@@ -120,6 +120,20 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           );
       final csv = FinanceRepository.buildExpenseCsv(expenses);
       final dir = await getTemporaryDirectory();
+      // Remove stale exported CSVs before writing a new one.
+      await for (final entity in dir.list()) {
+        if (entity is File) {
+          final existingName = entity.uri.pathSegments.isNotEmpty
+              ? entity.uri.pathSegments.last
+              : '';
+          if (existingName.startsWith('transaksi-') &&
+              existingName.endsWith('.csv')) {
+            try {
+              await entity.delete();
+            } catch (_) {}
+          }
+        }
+      }
       final filename = getExpenseCsvFilename(monthKey);
       final file = File('${dir.path}/$filename');
       final bomBytes = <int>[0xEF, 0xBB, 0xBF, ...utf8.encode(csv)];
@@ -137,11 +151,11 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(e.message), backgroundColor: p.expense),
       );
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Gagal mengekspor CSV: $e'),
+          content: const Text('Gagal mengekspor CSV. Silakan coba lagi.'),
           backgroundColor: p.expense,
         ),
       );

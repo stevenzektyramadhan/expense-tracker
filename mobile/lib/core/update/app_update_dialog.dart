@@ -39,6 +39,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
   bool _isDownloading = false;
   bool _needsInstallPermission = false;
   String? _downloadedPath;
+  String? _expectedSha256;
   int _receivedBytes = 0;
   int _totalBytes = 0;
   String? _errorMessage;
@@ -63,6 +64,8 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
     });
 
     try {
+      final expectedSha256 =
+          await widget.updateService.fetchExpectedSha256(widget.release);
       final path = await widget.updateService.downloadApk(
         widget.release,
         onProgress: (received, total) {
@@ -77,6 +80,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
       setState(() {
         _isDownloading = false;
         _downloadedPath = path;
+        _expectedSha256 = expectedSha256;
       });
       await _triggerInstall(path);
     } on AppUpdateException catch (e) {
@@ -85,18 +89,21 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         _isDownloading = false;
         _errorMessage = e.message;
       });
-    } catch (e) {
+    } catch (_) {
       if (!mounted) return;
       setState(() {
         _isDownloading = false;
-        _errorMessage = 'Gagal mengunduh update: $e';
+        _errorMessage = 'Gagal mengunduh update. Periksa koneksi Anda dan coba lagi.';
       });
     }
   }
 
   Future<void> _triggerInstall(String path) async {
     try {
-      final status = await widget.updateService.installApk(path);
+      final status = await widget.updateService.installApk(
+        path,
+        expectedSha256: _expectedSha256,
+      );
       if (!mounted) return;
       if (status == ApkInstallStatus.needsPermission) {
         setState(() {

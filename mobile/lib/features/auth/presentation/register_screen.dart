@@ -151,7 +151,7 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                         textInputAction: TextInputAction.next,
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          hintText: 'Minimal 6 karakter',
+                          hintText: 'Minimal 8 karakter',
                           prefixIcon: const Icon(Icons.lock_outline_rounded),
                           suffixIcon: IconButton(
                             onPressed: () {
@@ -167,8 +167,8 @@ class _RegisterScreenState extends ConsumerState<RegisterScreen> {
                           ),
                         ),
                         validator: (value) {
-                          if (value == null || value.length < 6) {
-                            return 'Password minimal 6 karakter.';
+                          if (value == null || value.length < 8) {
+                            return 'Password minimal 8 karakter.';
                           }
                           return null;
                         },

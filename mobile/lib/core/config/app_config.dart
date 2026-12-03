@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 
 /// Application runtime configuration loaded from `--dart-define` or `.env`.
@@ -47,6 +48,17 @@ class AppConfig {
     final normalizedBaseUrl = rawBaseUrl.endsWith('/')
         ? rawBaseUrl.substring(0, rawBaseUrl.length - 1)
         : rawBaseUrl;
+
+    if (kReleaseMode) {
+      final parsedSupabase = Uri.tryParse(supabaseUrl);
+      final parsedApi = Uri.tryParse(normalizedBaseUrl);
+      if (parsedSupabase == null || parsedSupabase.scheme != 'https') {
+        throw StateError('SUPABASE_URL harus menggunakan HTTPS pada release build.');
+      }
+      if (parsedApi == null || parsedApi.scheme != 'https') {
+        throw StateError('API_BASE_URL harus menggunakan HTTPS pada release build.');
+      }
+    }
 
     return AppConfig(
       supabaseUrl: supabaseUrl,
