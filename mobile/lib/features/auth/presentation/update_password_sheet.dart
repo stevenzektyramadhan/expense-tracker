@@ -50,8 +50,10 @@ class _UpdatePasswordForm extends ConsumerStatefulWidget {
 
 class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
   final _formKey = GlobalKey<FormState>();
+  final _currentPasswordController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmController = TextEditingController();
+  bool _obscureCurrentPassword = true;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
   bool _isSaving = false;
@@ -59,6 +61,7 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
 
   @override
   void dispose() {
+    _currentPasswordController.dispose();
     _passwordController.dispose();
     _confirmController.dispose();
     super.dispose();
@@ -73,9 +76,19 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
     });
 
     try {
-      await ref
-          .read(authRepositoryProvider)
-          .updatePassword(_passwordController.text);
+      final authRepo = ref.read(authRepositoryProvider);
+      if (!widget.isFullScreen) {
+        final email = authRepo.currentUser?.email;
+        if (email == null || email.isEmpty) {
+          throw Exception('Sesi pengguna tidak valid. Silakan masuk ulang.');
+        }
+        await authRepo.signIn(
+          email: email,
+          password: _currentPasswordController.text,
+        );
+      }
+
+      await authRepo.updatePassword(_passwordController.text);
       if (!mounted) return;
       if (!widget.isFullScreen) {
         Navigator.of(context).pop();
@@ -86,11 +99,11 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
           backgroundColor: AppTheme.emeraldDark,
         ),
       );
-      await ref.read(authRepositoryProvider).signOut();
+      await authRepo.signOut();
       widget.onCompleted?.call();
     } catch (e) {
       if (!mounted) return;
-      setState(() => _errorMessage = 'Gagal memperbarui kata sandi: $e');
+      setState(() => _errorMessage = formatAuthError(e));
     } finally {
       if (mounted) {
         setState(() => _isSaving = false);
@@ -136,11 +149,39 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
               style: TextStyle(color: p.textMuted, fontSize: 13),
             ),
             const SizedBox(height: 16),
+            if (!widget.isFullScreen) ...[
+              TextFormField(
+                controller: _currentPasswordController,
+                obscureText: _obscureCurrentPassword,
+                decoration: InputDecoration(
+                  labelText: 'Kata Sandi Saat Ini *',
+                  prefixIcon: const Icon(Icons.key_outlined),
+                  suffixIcon: IconButton(
+                    onPressed: () => setState(
+                      () => _obscureCurrentPassword = !_obscureCurrentPassword,
+                    ),
+                    icon: Icon(
+                      _obscureCurrentPassword
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+                validator: (value) {
+                  if (value == null || value.isEmpty) {
+                    return 'Kata sandi saat ini wajib diisi.';
+                  }
+                  return null;
+                },
+              ),
+              const SizedBox(height: 14),
+            ],
             TextFormField(
               controller: _passwordController,
               obscureText: _obscurePassword,
               decoration: InputDecoration(
                 labelText: 'Kata Sandi Baru *',
+                hintText: 'Minimal 8 karakter',
                 prefixIcon: const Icon(Icons.lock_outline_rounded),
                 suffixIcon: IconButton(
                   onPressed: () =>
@@ -153,8 +194,8 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
                 ),
               ),
               validator: (value) {
-                if ((value ?? '').length < 6) {
-                  return 'Kata sandi minimal 6 karakter.';
+                if ((value ?? '').length < 8) {
+                  return 'Kata sandi minimal 8 karakter.';
                 }
                 return null;
               },

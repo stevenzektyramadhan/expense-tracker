@@ -77,6 +77,18 @@ void main() {
         AppUpdateService.isAllowedGithubDownloadUrl('https://evil.com/a.apk'),
         isFalse,
       );
+      expect(
+        AppUpdateService.isAllowedGithubDownloadUrl(
+          'https://raw.githubusercontent.com/evil/repo/main/a.apk',
+        ),
+        isFalse,
+      );
+      expect(
+        AppUpdateService.parseSha256Text(
+          '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef  kitecatat-v1.1.0-release.apk',
+        ),
+        '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      );
     });
 
     test('checkForUpdate returns release info when GitHub has newer version', () async {
@@ -112,6 +124,12 @@ void main() {
                     'https://github.com/stevenzektyramadhan/expense-tracker/releases/download/mobile-v1.2.0/kitecatat-mobile-v1.2.0-release.apk',
                 'size': 24 * 1024 * 1024,
               },
+              {
+                'name': 'kitecatat-mobile-v1.2.0-release.apk.sha256',
+                'browser_download_url':
+                    'https://github.com/stevenzektyramadhan/expense-tracker/releases/download/mobile-v1.2.0/kitecatat-mobile-v1.2.0-release.apk.sha256',
+                'size': 102,
+              },
             ],
           }),
           200,
@@ -129,6 +147,10 @@ void main() {
       expect(result.currentVersion, '1.0.0');
       expect(result.release?.versionLabel, '1.2.0');
       expect(result.release?.assetName, 'kitecatat-mobile-v1.2.0-release.apk');
+      expect(
+        result.release?.checksumUrl,
+        'https://github.com/stevenzektyramadhan/expense-tracker/releases/download/mobile-v1.2.0/kitecatat-mobile-v1.2.0-release.apk.sha256',
+      );
     });
   });
 
@@ -201,7 +223,10 @@ class _FakeAppUpdateService extends AppUpdateService {
   }
 
   @override
-  Future<ApkInstallStatus> installApk(String filePath) async {
+  Future<ApkInstallStatus> installApk(
+    String filePath, {
+    String? expectedSha256,
+  }) async {
     installedPath = filePath;
     return ApkInstallStatus.launched;
   }

@@ -52,7 +52,19 @@ android {
 
     buildTypes {
         release {
-            // Uses android/key.properties when configured (e.g. CI release builds), falls back to debug locally.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+            val isCi = System.getenv("CI") == "true"
+            if (isCi && !hasReleaseKeystore) {
+                throw GradleException(
+                    "Release keystore (android/key.properties) is required for CI release builds."
+                )
+            }
+            // Uses android/key.properties when configured, falls back to debug only for local dev.
             signingConfig = if (hasReleaseKeystore) {
                 signingConfigs.getByName("release")
             } else {

@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,9 +53,7 @@ class ApiClient {
           .timeout(_timeout);
       return _decodeResponse(response);
     } on SocketException {
-      throw ApiException(
-        'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend Next.js berjalan.',
-      );
+      throw ApiException(_socketErrorMessage());
     } on TimeoutException {
       throw const ApiException(
         'Koneksi ke server melebihi batas waktu. Coba lagi.',
@@ -101,9 +99,7 @@ class ApiClient {
       final response = await http.Response.fromStream(streamed);
       return _decodeResponse(response);
     } on SocketException {
-      throw ApiException(
-        'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend Next.js berjalan.',
-      );
+      throw ApiException(_socketErrorMessage());
     } on TimeoutException {
       throw const ApiException(
         'Upload melebihi batas waktu. Coba lagi.',
@@ -140,14 +136,19 @@ class ApiClient {
       }
       return _decodeResponse(response);
     } on SocketException {
-      throw ApiException(
-        'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend Next.js berjalan.',
-      );
+      throw ApiException(_socketErrorMessage());
     } on TimeoutException {
       throw const ApiException(
         'Koneksi ke server melebihi batas waktu. Coba lagi.',
       );
     }
+  }
+
+  String _socketErrorMessage() {
+    if (kReleaseMode) {
+      return 'Tidak dapat terhubung ke server. Periksa koneksi internet Anda.';
+    }
+    return 'Tidak dapat terhubung ke server ($baseUrl). Pastikan backend Next.js berjalan.';
   }
 
   Uri _buildUri(String path, [Map<String, String>? queryParameters]) {

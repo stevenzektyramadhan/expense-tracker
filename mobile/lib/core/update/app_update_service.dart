@@ -98,6 +98,7 @@ class AppReleaseInfo {
     required this.downloadUrl,
     required this.assetSizeBytes,
     required this.htmlUrl,
+    this.checksumUrl,
   });
 
   final String tagName;
@@ -107,6 +108,7 @@ class AppReleaseInfo {
   final String downloadUrl;
   final int assetSizeBytes;
   final String htmlUrl;
+  final String? checksumUrl;
 }
 
 class AppUpdateCheckResult {
@@ -157,8 +159,28 @@ class AppUpdateService {
     final uri = Uri.tryParse(url);
     if (uri == null || uri.scheme != 'https') return false;
     final host = uri.host.toLowerCase();
-    return _allowedDownloadHosts.contains(host) ||
-        host.endsWith('.githubusercontent.com');
+    return _allowedDownloadHosts.contains(host);
+  }
+
+  /// Finds the matching `.sha256` checksum asset for [apkName] if published.
+  static String? findChecksumAssetUrl(List<dynamic> assets, String apkName) {
+    final expectedName = '${apkName.toLowerCase()}.sha256';
+    for (final raw in assets) {
+      if (raw is! Map) continue;
+      final name = (raw['name']?.toString() ?? '').toLowerCase();
+      final url = raw['browser_download_url']?.toString() ?? '';
+      if (name == expectedName && isAllowedGithubDownloadUrl(url)) {
+        return url;
+      }
+    }
+    return null;
+  }
+
+  static final RegExp _sha256Pattern = RegExp(r'\b([a-fA-F0-9]{64})\b');
+
+  static String? parseSha256Text(String raw) {
+    final match = _sha256Pattern.firstMatch(raw.trim());
+    return match?.group(1)?.toLowerCase();
   }
 
   /// Selects the best Android APK asset from a GitHub Release `assets` list.
@@ -241,6 +263,7 @@ class AppUpdateService {
     if (assets is! List) return null;
     final apk = selectApkAsset(assets);
     if (apk == null) return null;
+    final checksumUrl = findChecksumAssetUrl(assets, apk.name);
 
     return AppReleaseInfo(
       tagName: tagName,
@@ -250,6 +273,7 @@ class AppUpdateService {
       downloadUrl: apk.downloadUrl,
       assetSizeBytes: apk.sizeBytes,
       htmlUrl: decoded['html_url']?.toString() ?? '',
+      checksumUrl: checksumUrl,
     );
   }
 
@@ -276,6 +300,63 @@ class AppUpdateService {
     );
   }
 
+  Future<http.StreamedResponse> _sendValidatedDownloadRequest(
+    String initialUrl, {
+    required Duration timeout,
+  }) async {
+    var currentUrl = initialUrl;
+    const maxRedirects = 5;
+
+    for (var hop = 0; hop <= maxRedirects; hop++) {
+      if (!isAllowedGithubDownloadUrl(currentUrl)) {
+        throw const AppUpdateException('URL unduhan rilis tidak valid.');
+      }
+
+      final request = http.Request('GET', Uri.parse(currentUrl))
+        ..followRedirects = false
+        ..headers['User-Agent'] = 'kitecatat-mobile';
+
+      final response = await _httpClient.send(request).timeout(timeout);
+      final isRedirect = response.statusCode >= 300 &&
+          response.statusCode < 400 &&
+          response.headers['location'] != null;
+
+      if (!isRedirect) {
+        return response;
+      }
+
+      // Drain redirect body before following.
+      await response.stream.drain<void>();
+      final location = response.headers['location']!;
+      currentUrl = Uri.parse(currentUrl).resolve(location).toString();
+    }
+
+    throw const AppUpdateException('Terlalu banyak pengalihan saat mengunduh update.');
+  }
+
+  Future<String?> fetchExpectedSha256(AppReleaseInfo release) async {
+    final checksumUrl = release.checksumUrl;
+    if (checksumUrl == null || checksumUrl.isEmpty) return null;
+
+    final response = await _sendValidatedDownloadRequest(
+      checksumUrl,
+      timeout: _timeout,
+    );
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      await response.stream.drain<void>();
+      throw AppUpdateException(
+        'Gagal mengunduh checksum integritas (HTTP ${response.statusCode}).',
+      );
+    }
+
+    final body = await response.stream.bytesToString();
+    final hash = parseSha256Text(body);
+    if (hash == null) {
+      throw const AppUpdateException('Format checksum SHA-256 tidak valid.');
+    }
+    return hash;
+  }
+
   Future<String> downloadApk(
     AppReleaseInfo release, {
     void Function(int receivedBytes, int totalBytes)? onProgress,
@@ -295,13 +376,12 @@ class AppUpdateService {
       await targetFile.delete();
     }
 
-    final request = http.Request('GET', Uri.parse(release.downloadUrl))
-      ..headers['User-Agent'] = 'kitecatat-mobile';
-
-    final response = await _httpClient.send(request).timeout(
-          const Duration(minutes: 3),
-        );
+    final response = await _sendValidatedDownloadRequest(
+      release.downloadUrl,
+      timeout: const Duration(minutes: 3),
+    );
     if (response.statusCode < 200 || response.statusCode >= 300) {
+      await response.stream.drain<void>();
       throw AppUpdateException(
         'Gagal mengunduh APK (HTTP ${response.statusCode}).',
       );
@@ -325,11 +405,18 @@ class AppUpdateService {
     return targetFile.path;
   }
 
-  Future<ApkInstallStatus> installApk(String filePath) async {
+  Future<ApkInstallStatus> installApk(
+    String filePath, {
+    String? expectedSha256,
+  }) async {
     try {
       final result = await _channel.invokeMethod<String>(
         'installApk',
-        {'filePath': filePath},
+        {
+          'filePath': filePath,
+          if (expectedSha256 != null && expectedSha256.isNotEmpty)
+            'expectedSha256': expectedSha256,
+        },
       );
       if (result == 'needs_permission') {
         return ApkInstallStatus.needsPermission;
