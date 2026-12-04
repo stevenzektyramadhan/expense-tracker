@@ -1,0 +1,208 @@
+{
+  "version": "v1",
+  "vectors": [
+    {
+      "input": "Nasi Padang 25.000",
+      "normalized": "nasi padang",
+      "expectedCategory": "Makanan",
+      "expectedTopCategory": "Makanan",
+      "expectedConfidence": 0.96393702,
+      "expectedProbs": {
+        "Belanja": 0.00560722,
+        "Hiburan": 0.00809392,
+        "Kesehatan": 0.00480369,
+        "Lainnya": 0.01110037,
+        "Makanan": 0.96393702,
+        "Transportasi": 0.00645779
+      }
+    },
+    {
+      "input": "nsi pdg + es teh mns",
+      "normalized": "nsi pdg es teh mns",
+      "expectedCategory": "Makanan",
+      "expectedTopCategory": "Makanan",
+      "expectedConfidence": 0.98355607,
+      "expectedProbs": {
+        "Belanja": 0.0035639,
+        "Hiburan": 0.00275571,
+        "Kesehatan": 0.00421058,
+        "Lainnya": 0.00282155,
+        "Makanan": 0.98355607,
+        "Transportasi": 0.00309219
+      }
+    },
+    {
+      "input": "gojek ke kampus 12rb",
+      "normalized": "gojek ke kampus rb",
+      "expectedCategory": "Transportasi",
+      "expectedTopCategory": "Transportasi",
+      "expectedConfidence": 0.94999197,
+      "expectedProbs": {
+        "Belanja": 0.00291472,
+        "Hiburan": 0.00173549,
+        "Kesehatan": 0.0101794,
+        "Lainnya": 0.02428977,
+        "Makanan": 0.01088865,
+        "Transportasi": 0.94999197
+      }
+    },
+    {
+      "input": "isi bensin pertalite motor",
+      "normalized": "isi bensin pertalite motor",
+      "expectedCategory": "Transportasi",
+      "expectedTopCategory": "Transportasi",
+      "expectedConfidence": 0.99898766,
+      "expectedProbs": {
+        "Belanja": 0.00013719,
+        "Hiburan": 0.00005412,
+        "Kesehatan": 0.00023715,
+        "Lainnya": 0.00041171,
+        "Makanan": 0.00017216,
+        "Transportasi": 0.99898766
+      }
+    },
+    {
+      "input": "belanja sabun shampo di indomaret",
+      "normalized": "belanja sabun shampo di indomaret",
+      "expectedCategory": "Belanja",
+      "expectedTopCategory": "Belanja",
+      "expectedConfidence": 0.99923105,
+      "expectedProbs": {
+        "Belanja": 0.99923105,
+        "Hiburan": 0.00011761,
+        "Kesehatan": 0.00011647,
+        "Lainnya": 0.00021598,
+        "Makanan": 0.00023133,
+        "Transportasi": 0.00008756
+      }
+    },
+    {
+      "input": "checkout baju di shopee",
+      "normalized": "checkout baju di shopee",
+      "expectedCategory": "Belanja",
+      "expectedTopCategory": "Belanja",
+      "expectedConfidence": 0.99371982,
+      "expectedProbs": {
+        "Belanja": 0.99371982,
+        "Hiburan": 0.00086496,
+        "Kesehatan": 0.00080629,
+        "Lainnya": 0.00171548,
+        "Makanan": 0.00233835,
+        "Transportasi": 0.00055509
+      }
+    },
+    {
+      "input": "nonton bioskop xxi weekend",
+      "normalized": "nonton bioskop xxi weekend",
+      "expectedCategory": "Hiburan",
+      "expectedTopCategory": "Hiburan",
+      "expectedConfidence": 0.99586472,
+      "expectedProbs": {
+        "Belanja": 0.00062815,
+        "Hiburan": 0.99586472,
+        "Kesehatan": 0.00099196,
+        "Lainnya": 0.00101191,
+        "Makanan": 0.00129138,
+        "Transportasi": 0.00021188
+      }
+    },
+    {
+      "input": "langganan spotify bulanan",
+      "normalized": "langganan spotify bulanan",
+      "expectedCategory": "Hiburan",
+      "expectedTopCategory": "Hiburan",
+      "expectedConfidence": 0.97453897,
+      "expectedProbs": {
+        "Belanja": 0.00586494,
+        "Hiburan": 0.97453897,
+        "Kesehatan": 0.00486637,
+        "Lainnya": 0.00636057,
+        "Makanan": 0.0056765,
+        "Transportasi": 0.00269266
+      }
+    },
+    {
+      "input": "beli paracetamol dan vitamin c di apotek",
+      "normalized": "beli paracetamol dan vitamin c di apotek",
+      "expectedCategory": "Kesehatan",
+      "expectedTopCategory": "Kesehatan",
+      "expectedConfidence": 0.99402544,
+      "expectedProbs": {
+        "Belanja": 0.00115579,
+        "Hiburan": 0.00134974,
+        "Kesehatan": 0.99402544,
+        "Lainnya": 0.00065061,
+        "Makanan": 0.00129494,
+        "Transportasi": 0.00152349
+      }
+    },
+    {
+      "input": "periksa dokter gigi klinik",
+      "normalized": "periksa dokter gigi klinik",
+      "expectedCategory": "Kesehatan",
+      "expectedTopCategory": "Kesehatan",
+      "expectedConfidence": 0.99949018,
+      "expectedProbs": {
+        "Belanja": 0.00020561,
+        "Hiburan": 0.00006876,
+        "Kesehatan": 0.99949018,
+        "Lainnya": 0.00010823,
+        "Makanan": 0.00003423,
+        "Transportasi": 0.00009299
+      }
+    },
+    {
+      "input": "bayar token listrik pln 100rb",
+      "normalized": "bayar token listrik pln rb",
+      "expectedCategory": "Lainnya",
+      "expectedTopCategory": "Lainnya",
+      "expectedConfidence": 0.98031071,
+      "expectedProbs": {
+        "Belanja": 0.00551464,
+        "Hiburan": 0.00438857,
+        "Kesehatan": 0.00318402,
+        "Lainnya": 0.98031071,
+        "Makanan": 0.00330121,
+        "Transportasi": 0.00330085
+      }
+    },
+    {
+      "input": "laundry baju kiloan",
+      "normalized": "laundry baju kiloan",
+      "expectedCategory": "Lainnya",
+      "expectedTopCategory": "Lainnya",
+      "expectedConfidence": 0.93148794,
+      "expectedProbs": {
+        "Belanja": 0.03864396,
+        "Hiburan": 0.0071952,
+        "Kesehatan": 0.00712732,
+        "Lainnya": 0.93148794,
+        "Makanan": 0.01124538,
+        "Transportasi": 0.0043002
+      }
+    },
+    {
+      "input": "Kopiiii Susu Enak Bangeeet!!!",
+      "normalized": "kopi susu enak banget",
+      "expectedCategory": "Makanan",
+      "expectedTopCategory": "Makanan",
+      "expectedConfidence": 0.84420647,
+      "expectedProbs": {
+        "Belanja": 0.04849803,
+        "Hiburan": 0.01269607,
+        "Kesehatan": 0.0149388,
+        "Lainnya": 0.05842353,
+        "Makanan": 0.84420647,
+        "Transportasi": 0.0212371
+      }
+    },
+    {
+      "input": "123456 !!!",
+      "normalized": "",
+      "expectedCategory": null,
+      "expectedTopCategory": null,
+      "expectedConfidence": 0.0,
+      "expectedProbs": {}
+    }
+  ]
+}

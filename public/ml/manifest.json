@@ -1,0 +1,17 @@
+{
+  "version": "v1",
+  "updatedAt": "2026-12-04T10:13:48Z",
+  "categoryModel": {
+    "version": "v1",
+    "path": "/ml/category-model.v1.json",
+    "sha256": "16ae27e7df0ddaedb9bc69a0a7774e7af7a53a93dbdd9a1482437c6f28f36419",
+    "bytes": 297750,
+    "dataSource": "synthetic-seed-v1",
+    "metrics": {
+      "userHoldoutMacroF1": 0.9884,
+      "manualHoldoutMacroF1": 0.9917,
+      "vocabSize": 4998,
+      "minUsersPerNgram": 5
+    }
+  }
+}

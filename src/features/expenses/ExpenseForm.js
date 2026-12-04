@@ -6,8 +6,10 @@ import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
 import StatusBanner from "@/components/ui/StatusBanner";
 import CategoryPicker from "@/features/expenses/CategoryPicker";
+import CategorySuggestionChip from "@/features/expenses/CategorySuggestionChip";
 import ExpenseAmountField from "@/features/expenses/ExpenseAmountField";
 import ReceiptUploader from "@/features/expenses/ReceiptUploader";
+import useCategorySuggestion from "@/features/expenses/useCategorySuggestion";
 import useExpenseForm from "@/features/expenses/useExpenseForm";
 
 const PHASE_MESSAGES = {
@@ -50,6 +52,9 @@ export default function ExpenseForm({
     values,
   } = useExpenseForm({ onCancel, onSuccess, onSubmittingChange });
   const phaseMessage = PHASE_MESSAGES[submitPhase] || "";
+  const { suggestion } = useCategorySuggestion({
+    description: values.description,
+  });
 
   return (
     <div className={`mx-auto w-full max-w-3xl ${showHeader ? "px-4 sm:px-0" : ""}`}>
@@ -149,6 +154,13 @@ export default function ExpenseForm({
                 className="scroll-mb-48"
               />
             </FormField>
+
+            <CategorySuggestionChip
+              suggestion={suggestion}
+              currentCategory={values.category.choice}
+              onApply={handleCategoryChoiceChange}
+              disabled={isSubmitting}
+            />
 
             <div className="border-t border-[var(--color-border)] pt-4">
               <ReceiptUploader
