@@ -38,6 +38,26 @@ export const buildSafeAdvicePromptPayload = (snapshot) => ({
     budgetAmount: item.budgetAmount,
     budgetPercent: item.budgetPercent,
   })),
+  ...(snapshot.forecast
+    ? {
+        forecast: {
+          projectedEndTotal: snapshot.forecast.projectedEndTotal,
+          projectedRemaining: snapshot.forecast.projectedRemaining,
+          source: snapshot.forecast.source,
+        },
+      }
+    : {}),
+  ...(Array.isArray(snapshot.anomalies) && snapshot.anomalies.length > 0
+    ? {
+        anomalies: snapshot.anomalies.slice(0, 3).map((item) => ({
+          category: sanitizeLabelForPrompt(item.category),
+          amount: item.amount,
+          median: item.median,
+          ratio: item.ratio,
+          reason: sanitizeLabelForPrompt(item.reason),
+        })),
+      }
+    : {}),
 });
 
 export const parseAdviceMonthKey = (monthKey) => {
@@ -62,6 +82,8 @@ export const computeFinancialSnapshot = ({
   budgets = [],
   prevMonthTotal = 0,
   smallExpenseSummary = { count: 0, total: 0 },
+  forecast = null,
+  anomalies = [],
 }) => {
   const wibNow = new Date(now.getTime() + WIB_OFFSET_MS);
   const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
@@ -193,6 +215,8 @@ export const computeFinancialSnapshot = ({
     categories: enrichedCategories,
     overBudgetCategories,
     suggestedBudgetAction,
+    forecast: forecast ?? null,
+    anomalies: Array.isArray(anomalies) ? anomalies : [],
     status,
   };
 };
@@ -227,7 +251,12 @@ export const buildDeterministicAdvice = (snapshot) => {
     );
   }
 
-  if (snapshot.smallExpenseCount >= 5) {
+  if (Array.isArray(snapshot.anomalies) && snapshot.anomalies.length > 0) {
+    const topAnomaly = snapshot.anomalies[0];
+    tips.push(
+      `Terdeteksi transaksi tidak biasa di ${topAnomaly.category} sebesar ${formatIdr(topAnomaly.amount)} (${topAnomaly.reason}). Pastikan pengeluaran besar ini sesuai rencana.`,
+    );
+  } else if (snapshot.smallExpenseCount >= 5) {
     tips.push(
       `Tercatat ${snapshot.smallExpenseCount} transaksi kecil (≤ Rp25.000) dengan total ${formatIdr(snapshot.smallExpenseTotal)}. Kurangi frekuensi jajan harian untuk penghematan cepat.`,
     );

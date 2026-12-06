@@ -1,0 +1,53 @@
+{
+  "version": "v3-real",
+  "trainedAt": "2026-12-05T18:29:33Z",
+  "dataSource": "real-expenses-csv-15-complete-months",
+  "passedM0DataGate": false,
+  "passedQualityGate": true,
+  "features": [
+    "day_of_month",
+    "month_progress",
+    "spent_so_far",
+    "avg_last_7d",
+    "weekend_ratio",
+    "prev_month_total"
+  ],
+  "scalerMean": [
+    17.2,
+    0.5658,
+    696808.5106,
+    34784.3161,
+    0.2883,
+    1043696.5957
+  ],
+  "scalerScale": [
+    6.1905,
+    0.2029,
+    245211.024,
+    16295.6666,
+    0.1125,
+    160609.7999
+  ],
+  "intercept": 384999.5745,
+  "coef": [
+    -50232.4781,
+    -60348.9505,
+    -66505.3802,
+    -2612.5811,
+    -10491.2407,
+    -5538.4608
+  ],
+  "metrics": {
+    "trainRows": 235,
+    "testRows": 86,
+    "testMonths": [
+      "2026-08",
+      "2026-09",
+      "2026-10",
+      "2026-11"
+    ],
+    "baselineMae": 263858.95,
+    "ridgeMae": 185142.19,
+    "improvementPct": 29.83
+  }
+}

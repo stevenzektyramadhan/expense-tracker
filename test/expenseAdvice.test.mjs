@@ -66,3 +66,40 @@ test("Given user category names with control characters or angle brackets, When 
   assert.equal(safePayload.categories[0].category, "Makan scriptignore/script");
   assert.equal("secretNote" in safePayload.categories[0], false);
 });
+
+test("buildSafeAdvicePromptPayload includes forecast and sanitized anomalies without leaking extra fields", () => {
+  const snapshot = computeFinancialSnapshot({
+    allowance: { amount: 1_500_000, remaining: 900_000 },
+    categories: [{ category: "Jajan", amount: 600_000, count: 12 }],
+    budgets: [],
+    month: 12,
+    year: 2026,
+    now: new Date("2026-12-15T05:00:00.000Z"),
+    forecast: {
+      projectedEndTotal: 1_250_000,
+      projectedRemaining: 650_000,
+      source: "ridge",
+    },
+    anomalies: [
+      {
+        category: "Jajan",
+        amount: 85_000,
+        median: 15_000,
+        ratio: 5.7,
+        reason: "5.7× median Jajan kamu",
+        description: "rahasia",
+      },
+    ],
+  });
+
+  const payload = buildSafeAdvicePromptPayload(snapshot);
+  assert.equal(payload.forecast.projectedEndTotal, 1_250_000);
+  assert.equal(payload.forecast.source, "ridge");
+  assert.equal(payload.anomalies.length, 1);
+  assert.equal("description" in payload.anomalies[0], false);
+
+  const deterministic = buildDeterministicAdvice(snapshot);
+  assert.ok(
+    deterministic.recommendations.some((tip) => tip.includes("transaksi tidak biasa")),
+  );
+});

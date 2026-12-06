@@ -155,8 +155,61 @@ class ExpenseAdviceCard extends StatelessWidget {
           ],
           if (currentAdvice != null) ...[
             Divider(color: p.border, height: 22),
-            if (currentAdvice.metrics != null) ...[
-              _MetricsWrap(metrics: currentAdvice.metrics!),
+            if (currentAdvice.metrics != null || currentAdvice.forecast != null) ...[
+              _MetricsWrap(
+                metrics: currentAdvice.metrics,
+                forecast: currentAdvice.forecast,
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (currentAdvice.anomalies.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(11),
+                decoration: BoxDecoration(
+                  color: p.warningSoft,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: p.warning.withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Icon(
+                          Icons.warning_amber_rounded,
+                          size: 16,
+                          color: p.warningStrong,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          'Transaksi Tidak Biasa',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: p.warningStrong,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ...currentAdvice.anomalies.map(
+                      (item) => Padding(
+                        padding: const EdgeInsets.only(bottom: 3),
+                        child: Text(
+                          '• ${item.category}: ${formatRupiah(item.amount)} (${item.reason})',
+                          style: TextStyle(
+                            fontSize: 12,
+                            height: 1.35,
+                            color: p.text,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
               const SizedBox(height: 10),
             ],
             Text(
@@ -326,23 +379,33 @@ class _StatusChip extends StatelessWidget {
 }
 
 class _MetricsWrap extends StatelessWidget {
-  const _MetricsWrap({required this.metrics});
+  const _MetricsWrap({this.metrics, this.forecast});
 
-  final AdviceMetrics metrics;
+  final AdviceMetrics? metrics;
+  final AdviceForecast? forecast;
 
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
     final items = <(String, String)>[
-      ('Laju/Hari', formatRupiah(metrics.dailyBurnRate)),
-      if (metrics.safeDailyAllowance != null)
-        ('Aman/Hari', formatRupiah(metrics.safeDailyAllowance!)),
-      if (metrics.projectedRunwayDays != null)
-        ('Estimasi Habis', '${metrics.projectedRunwayDays} hari'),
-      if (metrics.monthOverMonthPercent != null)
+      if (metrics != null) ('Laju/Hari', formatRupiah(metrics!.dailyBurnRate)),
+      if (metrics?.safeDailyAllowance != null)
+        ('Aman/Hari', formatRupiah(metrics!.safeDailyAllowance!)),
+      if (metrics?.projectedRunwayDays != null)
+        ('Estimasi Habis', '${metrics!.projectedRunwayDays} hari'),
+      if (metrics?.monthOverMonthPercent != null)
         (
           'vs Bulan Lalu',
-          '${metrics.monthOverMonthPercent! >= 0 ? '+' : ''}${metrics.monthOverMonthPercent}%',
+          '${metrics!.monthOverMonthPercent! >= 0 ? '+' : ''}${metrics!.monthOverMonthPercent}%',
+        ),
+      if (forecast != null)
+        (
+          forecast!.source == 'ridge'
+              ? 'Perkiraan Akhir Bulan (Ridge)'
+              : forecast!.source == 'actual'
+                  ? 'Total Aktual Bulan'
+                  : 'Perkiraan Akhir Bulan',
+          formatRupiah(forecast!.projectedEndTotal),
         ),
     ];
 

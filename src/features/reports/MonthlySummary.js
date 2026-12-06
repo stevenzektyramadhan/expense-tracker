@@ -268,6 +268,44 @@ export default function MonthlySummary({
 
         {advice ? (
           <div className="grid min-w-0 gap-3 border-t border-[var(--color-border)] pt-3">
+            {advice.forecast || (Array.isArray(advice.anomalies) && advice.anomalies.length > 0) ? (
+              <div className="grid gap-3 sm:grid-cols-2">
+                {advice.forecast ? (
+                  <div className="rounded-[var(--radius-control)] border border-[var(--color-border)] bg-[var(--color-surface-subtle)] p-3">
+                    <p className="text-xs font-medium text-[var(--color-text-muted)]">
+                      Perkiraan akhir bulan (
+                      {advice.forecast.source === "ridge"
+                        ? "Model Ridge"
+                        : advice.forecast.source === "actual"
+                          ? "Aktual"
+                          : "Laju linear"}
+                      )
+                    </p>
+                    <p className="mt-1 font-[family-name:var(--font-display-family)] text-lg font-bold tabular-nums text-[var(--color-text)]">
+                      {formatCurrency(advice.forecast.projectedEndTotal)}
+                    </p>
+                  </div>
+                ) : null}
+                {Array.isArray(advice.anomalies) && advice.anomalies.length > 0 ? (
+                  <div className="rounded-[var(--radius-control)] border border-[var(--color-warning)] bg-[var(--color-warning-soft)] p-3">
+                    <p className="text-xs font-semibold text-[var(--color-warning-strong)]">
+                      Transaksi tidak biasa
+                    </p>
+                    <ul className="mt-1.5 space-y-1 text-xs text-[var(--color-text)]">
+                      {advice.anomalies.map((item, idx) => (
+                        <li key={`${item.category}-${item.date}-${idx}`}>
+                          <span className="font-semibold">{item.category}</span>:{" "}
+                          <span className="tabular-nums font-semibold">
+                            {formatCurrency(item.amount)}
+                          </span>{" "}
+                          ({item.reason})
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
             <p className="text-sm font-medium leading-6 text-[var(--color-text)]">
               {advice.summary}
             </p>

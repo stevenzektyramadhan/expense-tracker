@@ -6,8 +6,10 @@ import Button from "@/components/ui/Button";
 import FormField from "@/components/ui/FormField";
 import StatusBanner from "@/components/ui/StatusBanner";
 import CategoryPicker from "@/features/expenses/CategoryPicker";
+import CategorySuggestionChip from "@/features/expenses/CategorySuggestionChip";
 import ExpenseAmountField from "@/features/expenses/ExpenseAmountField";
 import ReceiptUploader from "@/features/expenses/ReceiptUploader";
+import useCategorySuggestion from "@/features/expenses/useCategorySuggestion";
 import useExpenseForm from "@/features/expenses/useExpenseForm";
 
 const PHASE_MESSAGES = {
@@ -50,6 +52,9 @@ export default function ExpenseForm({
     values,
   } = useExpenseForm({ onCancel, onSuccess, onSubmittingChange });
   const phaseMessage = PHASE_MESSAGES[submitPhase] || "";
+  const { suggestion } = useCategorySuggestion({
+    description: values.description,
+  });
 
   return (
     <div className={`mx-auto w-full max-w-3xl ${showHeader ? "px-4 sm:px-0" : ""}`}>
@@ -59,7 +64,7 @@ export default function ExpenseForm({
             Tambah pengeluaran
           </h1>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            Catat jumlah dan kategori terlebih dahulu. Detail lain dapat ditambahkan jika diperlukan.
+            Isi nominal, tulis deskripsi untuk saran kategori AI, lalu pilih kategori.
           </p>
         </header>
       ) : null}
@@ -80,13 +85,38 @@ export default function ExpenseForm({
             disabled={isSubmitting}
           />
 
+          <section className="border-t border-[var(--color-border)] bg-[var(--color-surface)] p-4 sm:p-5">
+            <FormField
+              id="expense-description"
+              label="Deskripsi"
+              helperText="Opsional. Ketik keterangan untuk memunculkan saran kategori otomatis."
+            >
+              <textarea
+                name="description"
+                value={values.description}
+                onChange={handleDescriptionChange}
+                disabled={isSubmitting}
+                rows={2}
+                placeholder="Contoh: kopi susu atau gojek ke kampus"
+                className="scroll-mb-48"
+              />
+            </FormField>
+
+            <CategorySuggestionChip
+              suggestion={suggestion}
+              currentCategory={values.category.choice}
+              onApply={handleCategoryChoiceChange}
+              disabled={isSubmitting}
+            />
+          </section>
+
           <div className="border-t border-[var(--color-border)]">
             <CategoryPicker
               category={values.category}
               categoryRef={categoryRef}
               onChoiceChange={handleCategoryChoiceChange}
-               onCustomChange={handleCustomCategoryChange}
-               frequentCategories={frequentExpenseCategories}
+              onCustomChange={handleCustomCategoryChange}
+              frequentCategories={frequentExpenseCategories}
               error={fieldErrors.category}
               disabled={isSubmitting}
             />
@@ -99,7 +129,7 @@ export default function ExpenseForm({
           label="Tanggal"
           required
           error={fieldErrors.date}
-           helperText="Hari ini dipilih otomatis; tetap dapat diubah."
+          helperText="Hari ini dipilih otomatis; tetap dapat diubah."
         >
           <input
             ref={dateRef}
@@ -108,12 +138,12 @@ export default function ExpenseForm({
             value={values.date}
             onChange={handleDateChange}
             disabled={isSubmitting}
-             className="scroll-mb-48 text-sm"
+            className="scroll-mb-48 text-sm"
           />
         </FormField>
 
         <details
-          open={detailsOpen}
+          open={detailsOpen || Boolean(receipt)}
           onToggle={(event) => setDetailsOpen(event.currentTarget.open)}
           className="group rounded-[var(--radius-surface)] border border-[var(--color-border)] bg-[var(--color-surface)]"
         >
@@ -122,9 +152,9 @@ export default function ExpenseForm({
               <FileText className="size-4" aria-hidden="true" />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block">Detail tambahan</span>
+              <span className="block">Upload struk (opsional)</span>
               <span className="block text-sm font-normal text-[var(--color-text-muted)]">
-                Deskripsi dan struk
+                Lampirkan foto struk belanja bila diperlukan
               </span>
             </span>
             <ChevronDown
@@ -133,34 +163,16 @@ export default function ExpenseForm({
             />
           </summary>
 
-          <div className="space-y-4 border-t border-[var(--color-border)] px-4 py-4 sm:px-5 sm:py-5">
-            <FormField
-              id="expense-description"
-              label="Deskripsi"
-              helperText="Opsional. Tambahkan keterangan yang membantu Anda mengingat transaksi."
-            >
-              <textarea
-                name="description"
-                value={values.description}
-                onChange={handleDescriptionChange}
-                disabled={isSubmitting}
-                rows={3}
-                placeholder="Contoh: makan siang bersama tim"
-                className="scroll-mb-48"
-              />
-            </FormField>
-
-            <div className="border-t border-[var(--color-border)] pt-4">
-              <ReceiptUploader
-                receipt={receipt}
-                previewUrl={receiptPreviewUrl}
-                onSelect={handleReceiptSelect}
-                onRemove={handleReceiptRemove}
-                error={fieldErrors.receipt}
-                compressionWarning={compressionWarning}
-                disabled={isSubmitting}
-              />
-            </div>
+          <div className="border-t border-[var(--color-border)] px-4 py-4 sm:px-5 sm:py-5">
+            <ReceiptUploader
+              receipt={receipt}
+              previewUrl={receiptPreviewUrl}
+              onSelect={handleReceiptSelect}
+              onRemove={handleReceiptRemove}
+              error={fieldErrors.receipt}
+              compressionWarning={compressionWarning}
+              disabled={isSubmitting}
+            />
           </div>
         </details>
 
