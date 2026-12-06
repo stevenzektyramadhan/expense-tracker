@@ -548,6 +548,58 @@ class AdviceMetrics {
   }
 }
 
+class AdviceForecast {
+  const AdviceForecast({
+    required this.projectedEndTotal,
+    required this.projectedRemaining,
+    required this.baselineEndTotal,
+    required this.source,
+  });
+
+  final int projectedEndTotal;
+  final int projectedRemaining;
+  final int baselineEndTotal;
+  final String source;
+
+  factory AdviceForecast.fromJson(Map<String, dynamic> json) {
+    return AdviceForecast(
+      projectedEndTotal: _parseInt(json['projectedEndTotal']),
+      projectedRemaining: _parseInt(json['projectedRemaining']),
+      baselineEndTotal: _parseInt(json['baselineEndTotal']),
+      source: (json['source'] as String?) ?? 'linear',
+    );
+  }
+}
+
+class AdviceAnomaly {
+  const AdviceAnomaly({
+    required this.category,
+    required this.amount,
+    required this.median,
+    required this.ratio,
+    required this.date,
+    required this.reason,
+  });
+
+  final String category;
+  final int amount;
+  final int median;
+  final double ratio;
+  final String date;
+  final String reason;
+
+  factory AdviceAnomaly.fromJson(Map<String, dynamic> json) {
+    return AdviceAnomaly(
+      category: (json['category'] as String?) ?? 'Lainnya',
+      amount: _parseInt(json['amount']),
+      median: _parseInt(json['median']),
+      ratio: _parseDouble(json['ratio']),
+      date: (json['date'] as String?) ?? '',
+      reason: (json['reason'] as String?) ?? '',
+    );
+  }
+}
+
 class ExpenseAdvice {
   const ExpenseAdvice({
     required this.status,
@@ -556,6 +608,8 @@ class ExpenseAdvice {
     required this.recommendations,
     this.suggestedBudgetAction,
     this.metrics,
+    this.forecast,
+    this.anomalies = const [],
   });
 
   final String status;
@@ -564,6 +618,8 @@ class ExpenseAdvice {
   final List<String> recommendations;
   final SuggestedBudgetAction? suggestedBudgetAction;
   final AdviceMetrics? metrics;
+  final AdviceForecast? forecast;
+  final List<AdviceAnomaly> anomalies;
 
   factory ExpenseAdvice.fromJson(Map<String, dynamic> json) {
     final rawRecs = json['recommendations'];
@@ -581,6 +637,19 @@ class ExpenseAdvice {
         ? AdviceMetrics.fromJson(rawMetrics)
         : null;
 
+    final rawForecast = json['forecast'];
+    final forecast = rawForecast is Map<String, dynamic>
+        ? AdviceForecast.fromJson(rawForecast)
+        : null;
+
+    final rawAnomalies = json['anomalies'];
+    final anomalies = rawAnomalies is List
+        ? rawAnomalies
+            .whereType<Map<String, dynamic>>()
+            .map(AdviceAnomaly.fromJson)
+            .toList()
+        : const <AdviceAnomaly>[];
+
     return ExpenseAdvice(
       status: (json['status'] as String?) ?? 'aman',
       source: (json['source'] as String?) ?? 'rule-based',
@@ -588,6 +657,8 @@ class ExpenseAdvice {
       recommendations: recs,
       suggestedBudgetAction: action,
       metrics: metrics,
+      forecast: forecast,
+      anomalies: anomalies,
     );
   }
 }

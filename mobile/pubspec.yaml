@@ -71,6 +71,7 @@ flutter:
     - .env
     - .env.example
     - assets/images/kitecatat_logo.png
+    - assets/ml/category-model.v2.json
 
   # To add assets to your application, add an assets section, like this:
   # assets:

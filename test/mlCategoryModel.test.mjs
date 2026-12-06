@@ -8,7 +8,7 @@ import { normalizeExpenseText } from "../src/lib/ml/textNormalize.mjs";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const model = JSON.parse(
-  readFileSync(join(__dirname, "../public/ml/category-model.v1.json"), "utf8"),
+  readFileSync(join(__dirname, "../public/ml/category-model.v2.json"), "utf8"),
 );
 const fixture = JSON.parse(
   readFileSync(join(__dirname, "./fixtures/ml-test-vectors.json"), "utf8"),

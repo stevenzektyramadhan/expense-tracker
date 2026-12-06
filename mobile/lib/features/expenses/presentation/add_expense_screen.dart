@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/ml/category_model.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
@@ -33,9 +36,60 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   String? _receiptFilename;
   String? _statusMessage;
   bool _isSubmitting = false;
+  CategoryModelData? _categoryModel;
+  Timer? _suggestDebounce;
+  CategoryPrediction? _categorySuggestion;
+
+  @override
+  void initState() {
+    super.initState();
+    _descriptionController.addListener(_onDescriptionChanged);
+    _initCategoryModel();
+  }
+
+  Future<void> _initCategoryModel() async {
+    final loaded = await loadBundledCategoryModel();
+    if (!mounted || loaded == null) return;
+    _categoryModel = loaded;
+    if (_descriptionController.text.trim().length >= 2) {
+      _runCategoryPrediction(_descriptionController.text.trim());
+    }
+  }
+
+  void _onDescriptionChanged() {
+    _suggestDebounce?.cancel();
+    final trimmed = _descriptionController.text.trim();
+    if (trimmed.length < 2) {
+      if (_categorySuggestion != null) {
+        setState(() => _categorySuggestion = null);
+      }
+      return;
+    }
+
+    _suggestDebounce = Timer(const Duration(milliseconds: 250), () {
+      if (!mounted) return;
+      _runCategoryPrediction(trimmed);
+    });
+  }
+
+  void _runCategoryPrediction(String trimmedDescription) {
+    final history =
+        ref.read(dashboardDataProvider).asData?.value.expenses ?? const [];
+    final prediction = predictCategory(
+      trimmedDescription,
+      _categoryModel,
+      userHistory: history,
+    );
+    if (!mounted) return;
+    setState(() {
+      _categorySuggestion = prediction.category != null ? prediction : null;
+    });
+  }
 
   @override
   void dispose() {
+    _suggestDebounce?.cancel();
+    _descriptionController.removeListener(_onDescriptionChanged);
     _amountController.dispose();
     _customCategoryController.dispose();
     _descriptionController.dispose();
@@ -125,6 +179,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         _selectedDate = DateTime.now();
         _receiptBytes = null;
         _receiptFilename = null;
+        _categorySuggestion = null;
       });
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -160,7 +215,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     }
   }
 
-  List<String> _computeFrequentCategories(List<dynamic> expenses) {
+  List<String> _computeOrderedCategories(List<dynamic> expenses) {
     final counts = <String, int>{};
     for (final e in expenses) {
       final cat = (e.category as String).trim();
@@ -169,11 +224,15 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       }
     }
     if (counts.isEmpty) {
-      return defaultExpenseCategories.take(4).toList();
+      return defaultExpenseCategories;
     }
-    final sorted = counts.entries.toList()
+    final frequent = counts.entries.toList()
       ..sort((a, b) => b.value.compareTo(a.value));
-    return sorted.take(4).map((e) => e.key).toList();
+    final frequentNames = frequent.map((e) => e.key).toList();
+    return [
+      ...frequentNames,
+      ...defaultExpenseCategories.where((c) => !frequentNames.contains(c)),
+    ];
   }
 
   @override
@@ -181,7 +240,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
     final p = context.ledger;
     final dashboardData = ref.watch(dashboardDataProvider).asData?.value;
     final hasAllowance = dashboardData?.allowance != null;
-    final frequentCategories = _computeFrequentCategories(
+    final orderedCategories = _computeOrderedCategories(
       dashboardData?.expenses ?? const [],
     );
 
@@ -246,163 +305,265 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
               ),
             ],
             const SizedBox(height: 14),
-            _SectionCard(
-              label: 'Jumlah Pengeluaran *',
-              child: TextFormField(
-                controller: _amountController,
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  ThousandSeparatorInputFormatter(),
-                ],
-                style: AppTheme.tabularNumber.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: p.text,
-                ),
-                decoration: AppTheme.rupiahDecoration(
-                  context,
-                  hintText: '0',
-                  fontSize: 22,
-                ),
-                validator: (value) {
-                  if (parseRupiahInput(value ?? '') <= 0) {
-                    return 'Masukkan nominal pengeluaran lebih dari 0.';
-                  }
-                  return null;
-                },
+            Container(
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: p.border),
               ),
-            ),
-            const SizedBox(height: 12),
-            _SectionCard(
-              label: 'Kategori *',
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: _selectedCategory,
-                    dropdownColor: p.surface,
-                    items: defaultExpenseCategories
-                        .map(
-                          (cat) =>
-                              DropdownMenuItem(value: cat, child: Text(cat)),
-                        )
-                        .toList(),
-                    onChanged: _isSubmitting
-                        ? null
-                        : (value) {
-                            if (value != null) {
-                              setState(() => _selectedCategory = value);
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Jumlah Pengeluaran *',
+                          style: TextStyle(
+                            color: p.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _amountController,
+                          keyboardType: TextInputType.number,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                            ThousandSeparatorInputFormatter(),
+                          ],
+                          style: AppTheme.tabularNumber.copyWith(
+                            fontSize: 22,
+                            fontWeight: FontWeight.w700,
+                            color: p.text,
+                          ),
+                          decoration: AppTheme.rupiahDecoration(
+                            context,
+                            hintText: '0',
+                            fontSize: 22,
+                          ),
+                          validator: (value) {
+                            if (parseRupiahInput(value ?? '') <= 0) {
+                              return 'Masukkan nominal pengeluaran lebih dari 0.';
                             }
+                            return null;
                           },
-                  ),
-                  const SizedBox(height: 10),
-                  Text(
-                    'Sering digunakan',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
-                      color: p.textMuted,
+                        ),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 6),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: frequentCategories.map((cat) {
-                      final isSelected = _selectedCategory == cat;
-                      return ChoiceChip(
-                        label: Text(cat),
-                        selected: isSelected,
-                        showCheckmark: false,
-                        selectedColor: p.primarySoft,
-                        backgroundColor: p.surfaceSubtle,
-                        side: BorderSide(
-                          color: isSelected ? p.primary : p.border,
+                  Divider(height: 1, color: p.border),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Deskripsi',
+                          style: TextStyle(
+                            color: p.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
-                        labelStyle: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: isSelected ? p.primaryStrong : p.text,
+                        const SizedBox(height: 8),
+                        TextFormField(
+                          controller: _descriptionController,
+                          maxLines: 2,
+                          decoration: const InputDecoration(
+                            hintText: 'Contoh: kopi susu atau gojek ke kampus',
+                          ),
                         ),
-                        onSelected: _isSubmitting
-                            ? null
-                            : (_) => setState(() => _selectedCategory = cat),
-                      );
-                    }).toList(),
-                  ),
-                  if (_selectedCategory == 'Lainnya') ...[
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _customCategoryController,
-                      decoration: const InputDecoration(
-                        hintText: 'Masukkan kategori custom (opsional)',
-                      ),
+                        if (_categorySuggestion?.category != null) ...[
+                          const SizedBox(height: 10),
+                          _CategorySuggestionChip(
+                            suggestion: _categorySuggestion!,
+                            currentCategory: _selectedCategory,
+                            disabled: _isSubmitting,
+                            onApply: (category) =>
+                                setState(() => _selectedCategory = category),
+                          ),
+                        ],
+                      ],
                     ),
-                  ],
+                  ),
+                  Divider(height: 1, color: p.border),
+                  Padding(
+                    padding: const EdgeInsets.all(14),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Text(
+                          'Kategori *',
+                          style: TextStyle(
+                            color: p.textMuted,
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: orderedCategories.map((cat) {
+                            final isSelected = _selectedCategory == cat;
+                            final catColor = getCategoryColor(cat);
+                            return ChoiceChip(
+                              avatar: Icon(
+                                getCategoryIcon(cat),
+                                size: 15,
+                                color: isSelected ? p.primaryStrong : catColor,
+                              ),
+                              label: Text(cat),
+                              selected: isSelected,
+                              showCheckmark: false,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.padded,
+                              selectedColor: p.primarySoft,
+                              backgroundColor: p.surfaceSubtle,
+                              side: BorderSide(
+                                color: isSelected ? p.primary : p.border,
+                              ),
+                              labelStyle: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: isSelected ? p.primaryStrong : p.text,
+                              ),
+                              onSelected: _isSubmitting
+                                  ? null
+                                  : (_) =>
+                                      setState(() => _selectedCategory = cat),
+                            );
+                          }).toList(),
+                        ),
+                        if (_selectedCategory == 'Lainnya') ...[
+                          const SizedBox(height: 10),
+                          TextFormField(
+                            controller: _customCategoryController,
+                            decoration: const InputDecoration(
+                              hintText: 'Masukkan kategori custom (opsional)',
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
             const SizedBox(height: 12),
-            _SectionCard(
-              label: 'Tanggal *',
-              child: InkWell(
-                onTap: _isSubmitting ? null : _pickDate,
-                borderRadius: BorderRadius.circular(12),
-                child: InputDecorator(
-                  decoration: const InputDecoration(
-                    suffixIcon: Icon(Icons.calendar_today_rounded, size: 18),
+            Container(
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(
+                color: p.surface,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: p.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InkWell(
+                    onTap: _isSubmitting ? null : _pickDate,
+                    borderRadius: BorderRadius.circular(12),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 11,
+                      ),
+                      decoration: BoxDecoration(
+                        color: p.surfaceSubtle,
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: p.border),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_rounded,
+                            size: 18,
+                            color: p.primaryStrong,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Tanggal *',
+                                  style: TextStyle(
+                                    color: p.textMuted,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  formatDateId(_selectedDate),
+                                  style: TextStyle(
+                                    color: p.text,
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: p.textMuted,
+                            size: 20,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                  child: Text(formatDateId(_selectedDate)),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _SectionCard(
-              label: 'Deskripsi',
-              child: TextFormField(
-                controller: _descriptionController,
-                maxLines: 2,
-                decoration: const InputDecoration(
-                  hintText: 'Masukkan deskripsi pengeluaran (opsional)',
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            _SectionCard(
-              label: 'Upload Struk (Opsional)',
-              child: _receiptBytes == null
-                  ? InkWell(
+                  const SizedBox(height: 10),
+                  if (_receiptBytes == null)
+                    InkWell(
                       onTap: _isSubmitting ? null : _showReceiptSourceSheet,
                       borderRadius: BorderRadius.circular(12),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 18),
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                         decoration: BoxDecoration(
                           color: p.surfaceSubtle,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(color: p.border),
                         ),
-                        child: Column(
+                        child: Row(
                           children: [
                             Icon(
                               Icons.receipt_long_rounded,
-                              size: 28,
+                              size: 18,
                               color: p.textMuted,
                             ),
-                            const SizedBox(height: 6),
-                            Text(
-                              'Pilih foto struk (Galeri / Kamera)',
-                              style: TextStyle(
-                                color: p.textMuted,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w500,
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Upload Struk (Opsional) — Galeri / Kamera',
+                                style: TextStyle(
+                                  color: p.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w500,
+                                ),
                               ),
+                            ),
+                            Icon(
+                              Icons.add_a_photo_outlined,
+                              size: 18,
+                              color: p.textMuted,
                             ),
                           ],
                         ),
                       ),
                     )
-                  : Stack(
+                  else
+                    Stack(
                       children: [
                         ClipRRect(
                           borderRadius: BorderRadius.circular(12),
@@ -435,6 +596,8 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                         ),
                       ],
                     ),
+                ],
+              ),
             ),
             const SizedBox(height: 18),
             ElevatedButton(
@@ -464,37 +627,64 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   }
 }
 
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({required this.label, required this.child});
+class _CategorySuggestionChip extends StatelessWidget {
+  const _CategorySuggestionChip({
+    required this.suggestion,
+    required this.currentCategory,
+    required this.onApply,
+    this.disabled = false,
+  });
 
-  final String label;
-  final Widget child;
+  final CategoryPrediction suggestion;
+  final String currentCategory;
+  final ValueChanged<String> onApply;
+  final bool disabled;
 
   @override
   Widget build(BuildContext context) {
+    final suggested = suggestion.category;
+    if (suggested == null) return const SizedBox.shrink();
+
     final p = context.ledger;
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: p.textMuted,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+    final isApplied = currentCategory == suggested;
+    final confidencePct = (suggestion.confidence * 100).round();
+    final sourceLabel = suggestion.source == 'history'
+        ? 'dari riwayat'
+        : '$confidencePct% yakin';
+
+    return Wrap(
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 6,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: OutlinedButton.icon(
+            onPressed: (disabled || isApplied) ? null : () => onApply(suggested),
+            style: OutlinedButton.styleFrom(
+              backgroundColor: p.primarySoft,
+              foregroundColor: p.primaryStrong,
+              disabledBackgroundColor: p.primarySoft.withValues(alpha: 0.8),
+              disabledForegroundColor: p.primaryStrong,
+              side: BorderSide(color: p.primary),
+              shape: const StadiumBorder(),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            icon: Icon(
+              isApplied ? Icons.check_rounded : Icons.auto_awesome_rounded,
+              size: 16,
+            ),
+            label: Text(
+              isApplied ? 'Sesuai saran: $suggested' : 'Saran: $suggested',
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
             ),
           ),
-          const SizedBox(height: 8),
-          child,
-        ],
-      ),
+        ),
+        Text(
+          isApplied ? 'Kategori terpilih' : 'Ketuk untuk pilih ($sourceLabel)',
+          style: TextStyle(fontSize: 12, color: p.textMuted),
+        ),
+      ],
     );
   }
 }

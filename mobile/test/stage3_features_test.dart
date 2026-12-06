@@ -80,6 +80,22 @@ void main() {
           'projectedRunwayDays': 10,
           'monthOverMonthPercent': 18,
         },
+        'forecast': {
+          'projectedEndTotal': 1150000,
+          'projectedRemaining': 450000,
+          'baselineEndTotal': 1250000,
+          'source': 'ridge',
+        },
+        'anomalies': [
+          {
+            'category': 'Jajan',
+            'amount': 85000,
+            'median': 15000,
+            'ratio': 5.7,
+            'date': '2026-12-04',
+            'reason': '5.7× median Jajan kamu',
+          },
+        ],
       });
 
       expect(advice.status, 'waspada');
@@ -88,6 +104,10 @@ void main() {
       expect(advice.suggestedBudgetAction?.category, 'Makanan');
       expect(advice.suggestedBudgetAction?.suggestedAmount, 450000);
       expect(advice.metrics?.dailyBurnRate, 35000);
+      expect(advice.forecast?.projectedEndTotal, 1150000);
+      expect(advice.forecast?.source, 'ridge');
+      expect(advice.anomalies.length, 1);
+      expect(advice.anomalies.first.category, 'Jajan');
       expect(advice.metrics?.monthOverMonthPercent, 18);
     });
 
@@ -163,6 +183,22 @@ void main() {
           suggestedAmount: 300000,
         ),
         metrics: AdviceMetrics(dailyBurnRate: 40000),
+        forecast: AdviceForecast(
+          projectedEndTotal: 1150000,
+          projectedRemaining: 450000,
+          baselineEndTotal: 1250000,
+          source: 'ridge',
+        ),
+        anomalies: [
+          AdviceAnomaly(
+            category: 'Jajan',
+            amount: 85000,
+            median: 15000,
+            ratio: 5.7,
+            date: '2026-12-04',
+            reason: '5.7× median Jajan kamu',
+          ),
+        ],
       );
 
       await tester.pumpWidget(
@@ -188,6 +224,8 @@ void main() {
       expect(find.text('Perlu Waspada'), findsOneWidget);
       expect(find.text('Ringkasan AI (Gemini)'), findsOneWidget);
       expect(find.text('Batasi jajan kopi'), findsOneWidget);
+      expect(find.text('Perkiraan Akhir Bulan (Ridge)'), findsOneWidget);
+      expect(find.text('Transaksi Tidak Biasa'), findsOneWidget);
 
       await tester.tap(find.text('Terapkan Budget'));
       await tester.pump();

@@ -1,17 +1,16 @@
 {
-  "version": "v1",
-  "updatedAt": "2026-12-04T10:13:48Z",
+  "version": "v2",
+  "updatedAt": "2026-12-05T19:34:10Z",
   "categoryModel": {
-    "version": "v1",
-    "path": "/ml/category-model.v1.json",
-    "sha256": "16ae27e7df0ddaedb9bc69a0a7774e7af7a53a93dbdd9a1482437c6f28f36419",
-    "bytes": 297750,
-    "dataSource": "synthetic-seed-v1",
+    "version": "v2",
+    "path": "/ml/category-model.v2.json",
+    "sha256": "7255abfcb730d721e732dd151be1be921620e29103cb833b65c0e664fecb3761",
+    "bytes": 238637,
+    "dataSource": "real-expenses-plus-seed-v2",
     "metrics": {
-      "userHoldoutMacroF1": 0.9884,
-      "manualHoldoutMacroF1": 0.9917,
-      "vocabSize": 4998,
-      "minUsersPerNgram": 5
+      "realHoldoutAccuracy": 0.8235,
+      "realHoldoutMacroF1": 0.5982,
+      "vocabSize": 3170
     }
   }
 }

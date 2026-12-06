@@ -8,6 +8,8 @@ import {
   normalizeGeminiAdvice,
   parseAdviceMonthKey,
 } from "@/lib/expenseAdvice.mjs";
+import { detectAnomalies } from "@/lib/ml/anomaly.mjs";
+import { forecastMonth } from "@/lib/ml/forecast.mjs";
 import { requireAuthenticatedUser } from "@/lib/supabaseServer";
 
 const GEMINI_MODEL = "gemini-2.5-flash";
@@ -16,7 +18,7 @@ const ADVICE_CACHE_MAX_ENTRIES = 200;
 const adviceCache = new Map();
 
 const buildAdviceCacheKey = (userId, snapshot) =>
-  `${userId}:${snapshot.period}:${snapshot.totalSpent}:${snapshot.totalTransactions}:${snapshot.allowanceRemaining ?? "none"}:${snapshot.categories.length}`;
+  `${userId}:${snapshot.period}:${snapshot.totalSpent}:${snapshot.totalTransactions}:${snapshot.allowanceRemaining ?? "none"}:${snapshot.categories.length}:${snapshot.forecast?.projectedEndTotal ?? "none"}:${snapshot.anomalies?.length ?? 0}`;
 
 const getCachedAdvice = (key, now = Date.now()) => {
   const entry = adviceCache.get(key);
@@ -113,6 +115,9 @@ export async function GET(req) {
     const prevYear = month === 1 ? year - 1 : year;
     const prevMonth = month === 1 ? 12 : month - 1;
     const prevRange = buildCategoryBudgetPeriodRange(prevYear, prevMonth);
+    const historyWindowStart = new Date(
+      currentRange.end.getTime() - 90 * 24 * 60 * 60 * 1000,
+    );
 
     const [
       allowance,
@@ -120,6 +125,7 @@ export async function GET(req) {
       budgets,
       prevAggregate,
       smallExpenseAggregate,
+      historyExpenses,
     ] = await Promise.all([
       findAllowanceCoveringPeriod(prisma, user.id, { month, year }),
       prisma.expenses.groupBy({
@@ -152,11 +158,20 @@ export async function GET(req) {
         _sum: { amount: true },
         _count: { id: true },
       }),
+      prisma.expenses.findMany({
+        where: {
+          user_id: user.id,
+          date: { gte: historyWindowStart, lt: currentRange.end },
+        },
+        select: { amount: true, category: true, date: true },
+      }),
     ]);
 
-    const snapshot = computeFinancialSnapshot({
+    const now = new Date();
+    const baseSnapshot = computeFinancialSnapshot({
       year,
       month,
+      now,
       allowance,
       categories: categoriesRaw.map((item) => ({
         category: item.category,
@@ -170,6 +185,34 @@ export async function GET(req) {
         total: smallExpenseAggregate._sum.amount ?? 0,
       },
     });
+
+    const anomalies =
+      process.env.ML_ANOMALY_ENABLED === "false"
+        ? []
+        : detectAnomalies(historyExpenses, {
+            now,
+            periodStart: currentRange.start,
+            periodEnd: currentRange.end,
+          });
+
+    const forecast = forecastMonth({
+      expenses: historyExpenses,
+      totalSpent: baseSnapshot.totalSpent,
+      elapsedDays: baseSnapshot.elapsedDays,
+      remainingDays: baseSnapshot.remainingDays,
+      isCurrentMonth: baseSnapshot.isCurrentMonth,
+      daysInMonth: baseSnapshot.daysInMonth,
+      year,
+      month,
+      prevMonthTotal: baseSnapshot.prevMonthTotal,
+      now,
+    });
+
+    const snapshot = {
+      ...baseSnapshot,
+      forecast,
+      anomalies,
+    };
 
     const cacheKey = buildAdviceCacheKey(user.id, snapshot);
     let advice = getCachedAdvice(cacheKey);
@@ -188,6 +231,8 @@ export async function GET(req) {
           projectedRunwayDays: snapshot.projectedRunwayDays,
           monthOverMonthPercent: snapshot.monthOverMonthPercent,
         },
+        forecast: snapshot.forecast,
+        anomalies: snapshot.anomalies,
       },
       { status: 200 },
     );
