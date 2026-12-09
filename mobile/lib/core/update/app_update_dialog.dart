@@ -125,24 +125,16 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
         ? (_receivedBytes / _totalBytes).clamp(0.0, 1.0)
         : null;
     final percentText =
-        progress != null ? '${(progress * 100).round()}%' : 'Mengunduh...';
+        progress != null ? '${(progress * 100).round()}%' : 'Mengunduh…';
     final sizeLabel = _formatMb(widget.release.assetSizeBytes);
 
     return AlertDialog(
       title: Row(
         children: [
-          Container(
-            width: 36,
-            height: 36,
-            decoration: BoxDecoration(
-              color: p.primarySoft,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: Icon(
-              Icons.system_update_rounded,
-              color: p.primaryStrong,
-              size: 20,
-            ),
+          Icon(
+            Icons.system_update_rounded,
+            color: p.primaryStrong,
+            size: 22,
           ),
           const SizedBox(width: 10),
           const Expanded(
@@ -213,7 +205,7 @@ class _AppUpdateDialogState extends State<_AppUpdateDialog> {
             const SizedBox(height: 6),
             Text(
               _totalBytes > 0
-                  ? '$percentText · ${_formatMb(_receivedBytes)} / ${_formatMb(_totalBytes)}'
+                  ? '$percentText (${_formatMb(_receivedBytes)} / ${_formatMb(_totalBytes)})'
                   : percentText,
               style: AppTheme.tabularNumber.copyWith(
                 fontSize: 12,

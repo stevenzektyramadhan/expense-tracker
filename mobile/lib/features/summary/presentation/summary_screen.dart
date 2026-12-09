@@ -9,10 +9,13 @@ import 'package:share_plus/share_plus.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
+import '../../../core/widgets/ledger_skeleton.dart';
 import '../../dashboard/data/finance_repository.dart';
 import '../../dashboard/domain/models.dart';
 import '../../dashboard/presentation/dashboard_providers.dart';
+import '../../dashboard/presentation/widgets/spending_insights_card.dart';
 import 'widgets/category_donut_chart.dart';
+import 'widgets/daily_trend_chart.dart';
 import 'widgets/expense_advice_card.dart';
 
 class SummaryScreen extends ConsumerStatefulWidget {
@@ -110,7 +113,6 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
   }
 
   Future<void> _exportCsv(String monthKey) async {
-    final p = context.ledger;
     setState(() => _isExportingCsv = true);
     try {
       final range = getMonthDateRangeStrings(monthKey);
@@ -120,7 +122,6 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
           );
       final csv = FinanceRepository.buildExpenseCsv(expenses);
       final dir = await getTemporaryDirectory();
-      // Remove stale exported CSVs before writing a new one.
       await for (final entity in dir.list()) {
         if (entity is File) {
           final existingName = entity.uri.pathSegments.isNotEmpty
@@ -148,16 +149,12 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       );
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: p.expense),
-      );
+      AppTheme.showErrorSnackBar(context, e.message);
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Gagal mengekspor CSV. Silakan coba lagi.'),
-          backgroundColor: p.expense,
-        ),
+      AppTheme.showErrorSnackBar(
+        context,
+        'Gagal mengekspor CSV. Silakan coba lagi.',
       );
     } finally {
       if (mounted) {
@@ -166,10 +163,116 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
     }
   }
 
+  void _selectMonth(String key) {
+    setState(() {
+      _selectedMonthKey = key;
+      _adviceError = null;
+      _budgetFeedbackMessage = null;
+    });
+  }
+
+  Future<void> _showMonthPickerSheet(
+    List<MonthlySummaryItem> months,
+    String activeKey,
+  ) async {
+    final p = context.ledger;
+    final picked = await showModalBottomSheet<String>(
+      context: context,
+      builder: (sheetContext) {
+        return SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 4, 20, 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  'Pilih Periode Ringkasan',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Flexible(
+                  child: ListView.separated(
+                    shrinkWrap: true,
+                    itemCount: months.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 8),
+                    itemBuilder: (_, index) {
+                      final m = months[index];
+                      final isSelected = m.key == activeKey;
+                      return InkWell(
+                        onTap: () => Navigator.of(sheetContext).pop(m.key),
+                        borderRadius: BorderRadius.circular(14),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 12,
+                          ),
+                          decoration: BoxDecoration(
+                            color: isSelected ? p.primarySoft : p.surfaceSubtle,
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: isSelected ? p.primary : p.border,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    m.label,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: isSelected
+                                          ? p.primaryStrong
+                                          : p.text,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${m.transactionCount} transaksi',
+                                    style: TextStyle(
+                                      fontSize: 12,
+                                      color: p.textMuted,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              Text(
+                                formatRupiah(m.total),
+                                style: AppTheme.tabularNumber.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: p.text,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+
+    if (picked != null && picked != activeKey) {
+      _selectMonth(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
     final summaryAsync = ref.watch(summaryDataProvider);
+    final dashboardData = ref.watch(dashboardDataProvider).asData?.value;
 
     return RefreshIndicator(
       color: p.primary,
@@ -177,27 +280,80 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
       onRefresh: () => ref.read(summaryDataProvider.notifier).refresh(),
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
         children: [
-          Text(
-            'Ringkasan Bulanan',
-            style: TextStyle(
-              fontSize: 20,
-              fontWeight: FontWeight.w700,
-              color: p.text,
-            ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Ringkasan',
+                style: TextStyle(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: p.text,
+                ),
+              ),
+              summaryAsync.maybeWhen(
+                data: (summary) {
+                  if (summary.expensesByMonth.isEmpty) {
+                    return const SizedBox.shrink();
+                  }
+                  final activeKey = summary.expensesByMonth
+                          .any((m) => m.key == _selectedMonthKey)
+                      ? _selectedMonthKey!
+                      : summary.expensesByMonth.first.key;
+                  return OutlinedButton.icon(
+                    onPressed:
+                        _isExportingCsv ? null : () => _exportCsv(activeKey),
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: p.surface,
+                      minimumSize: const Size(0, 44),
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      shape: const StadiumBorder(),
+                    ),
+                    icon: _isExportingCsv
+                        ? const SizedBox(
+                            width: 14,
+                            height: 14,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Icon(
+                            Icons.download_rounded,
+                            size: 16,
+                            color: p.primaryStrong,
+                          ),
+                    label: Text(
+                      _isExportingCsv ? 'Ekspor…' : 'CSV',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                    ),
+                  );
+                },
+                orElse: () => const SizedBox.shrink(),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
           summaryAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 48),
-              child: Center(child: CircularProgressIndicator()),
+            loading: () => const Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                LedgerSkeletonBox(height: 48, radius: LedgerRadius.pill),
+                SizedBox(height: 14),
+                LedgerSkeletonBox(height: 120, radius: LedgerRadius.card),
+                SizedBox(height: 14),
+                LedgerSkeletonBox(height: 220, radius: LedgerRadius.card),
+              ],
             ),
             error: (error, _) => Container(
               padding: const EdgeInsets.all(18),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(LedgerRadius.card),
                 border: Border.all(color: p.border),
               ),
               child: Column(
@@ -221,7 +377,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                   padding: const EdgeInsets.all(28),
                   decoration: BoxDecoration(
                     color: p.surface,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(LedgerRadius.card),
                     border: Border.all(color: p.border),
                   ),
                   child: Text(
@@ -232,14 +388,26 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                 );
               }
 
-              final activeKey =
-                  summary.expensesByMonth.any((m) => m.key == _selectedMonthKey)
-                  ? _selectedMonthKey!
-                  : summary.expensesByMonth.first.key;
-
-              final activeMonth = summary.expensesByMonth.firstWhere(
-                (m) => m.key == activeKey,
+              // Sort newest month first so stepper prev/next is predictable.
+              final months = [...summary.expensesByMonth]
+                ..sort((a, b) => b.key.compareTo(a.key));
+              final activeIndex = months.indexWhere(
+                (m) => m.key == _selectedMonthKey,
               );
+              final resolvedIndex = activeIndex >= 0 ? activeIndex : 0;
+              final activeMonth = months[resolvedIndex];
+              final activeKey = activeMonth.key;
+
+              // Previous month (older) is at resolvedIndex + 1 when sorted newest-first
+              final prevMonth = resolvedIndex + 1 < months.length
+                  ? months[resolvedIndex + 1]
+                  : null;
+              final momDeltaPct = (prevMonth != null && prevMonth.total > 0)
+                  ? (((activeMonth.total - prevMonth.total) / prevMonth.total) *
+                          100)
+                      .round()
+                  : null;
+
               final categories =
                   summary.categoryByMonth[activeKey] ??
                   const <CategorySummaryItem>[];
@@ -247,81 +415,170 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  DropdownButtonFormField<String>(
-                    initialValue: activeKey,
-                    dropdownColor: p.surface,
-                    decoration: const InputDecoration(labelText: 'Pilih Bulan'),
-                    items: summary.expensesByMonth
-                        .map(
-                          (m) => DropdownMenuItem(
-                            value: m.key,
-                            child: Text(m.label),
+                  // Month Stepper Pill
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(999),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: resolvedIndex + 1 < months.length
+                              ? () => _selectMonth(months[resolvedIndex + 1].key)
+                              : null,
+                          icon: Icon(
+                            Icons.chevron_left_rounded,
+                            color: resolvedIndex + 1 < months.length
+                                ? p.text
+                                : p.borderStrong,
                           ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) {
-                        setState(() {
-                          _selectedMonthKey = value;
-                          _adviceError = null;
-                          _budgetFeedbackMessage = null;
-                        });
-                      }
-                    },
-                  ),
-                  const SizedBox(height: 10),
-                  OutlinedButton.icon(
-                    onPressed:
-                        _isExportingCsv ? null : () => _exportCsv(activeKey),
-                    icon: _isExportingCsv
-                        ? const SizedBox(
-                            width: 16,
-                            height: 16,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.download_rounded, size: 18),
-                    label: Text(
-                      _isExportingCsv
-                          ? 'Menyiapkan CSV...'
-                          : 'Unduh CSV Bulan Terpilih',
+                          tooltip: 'Bulan sebelumnya',
+                        ),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () =>
+                                _showMonthPickerSheet(months, activeKey),
+                            borderRadius: BorderRadius.circular(999),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 8),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Text(
+                                    activeMonth.label,
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 14.5,
+                                      color: p.text,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    size: 18,
+                                    color: p.textMuted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: resolvedIndex > 0
+                              ? () => _selectMonth(months[resolvedIndex - 1].key)
+                              : null,
+                          icon: Icon(
+                            Icons.chevron_right_rounded,
+                            color:
+                                resolvedIndex > 0 ? p.text : p.borderStrong,
+                          ),
+                          tooltip: 'Bulan berikutnya',
+                        ),
+                      ],
                     ),
                   ),
                   const SizedBox(height: 14),
-                  ExpenseAdviceCard(
-                    selectedLabel: activeMonth.label,
-                    advice: _adviceByMonth[activeKey],
-                    isLoading: _isLoadingAdvice,
-                    errorMessage: _adviceError,
-                    onRequestAdvice: () => _requestAdvice(activeKey),
-                    onApplySuggestedBudget: (action) =>
-                        _applySuggestedBudget(activeKey, action),
-                    isApplyingBudget: _isApplyingBudget,
-                    onManageBudgets: widget.onNavigateHome ?? () {},
-                    budgetFeedbackMessage: _budgetFeedbackMessage,
-                    budgetFeedbackIsError: _budgetFeedbackIsError,
-                  ),
-                  const SizedBox(height: 14),
+                  // Hero Total Pengeluaran Card + MoM %
                   Container(
                     padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
                       color: p.surface,
-                      borderRadius: BorderRadius.circular(18),
+                      borderRadius: BorderRadius.circular(LedgerRadius.card),
+                      border: Border.all(color: p.border),
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Total Pengeluaran (${activeMonth.label})',
+                                style: TextStyle(
+                                  color: p.textMuted,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              Text(
+                                formatRupiah(activeMonth.total),
+                                style: AppTheme.tabularNumber.copyWith(
+                                  fontSize: 26,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.5,
+                                  color: p.text,
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 9,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: p.surfaceSubtle,
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      '${activeMonth.transactionCount} transaksi',
+                                      style: TextStyle(
+                                        color: p.textMuted,
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                  if (momDeltaPct != null)
+                                    _MomDeltaBadge(deltaPct: momDeltaPct),
+                                ],
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  // Daily Trend Chart
+                  DailyTrendChart(
+                    expenses: dashboardData?.expenses ?? const [],
+                    monthKey: activeKey,
+                  ),
+                  const SizedBox(height: 14),
+                  // Category Donut + Breakdown
+                  Container(
+                    padding: const EdgeInsets.all(18),
+                    decoration: BoxDecoration(
+                      color: p.surface,
+                      borderRadius: BorderRadius.circular(LedgerRadius.card),
                       border: Border.all(color: p.border),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          activeMonth.label,
+                          'Pengeluaran per Kategori',
                           style: TextStyle(
-                            fontSize: 17,
+                            fontSize: 16,
                             fontWeight: FontWeight.w700,
                             color: p.text,
                           ),
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          'Pengeluaran per Kategori (${activeMonth.transactionCount} transaksi)',
+                          'Distribusi belanja bulan ${activeMonth.label}',
                           style: TextStyle(color: p.textMuted, fontSize: 12),
                         ),
                         const SizedBox(height: 16),
@@ -348,35 +605,34 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                             final pct = activeMonth.total > 0
                                 ? (cat.amount / activeMonth.total) * 100
                                 : 0.0;
-                            final color = getSummaryChartColor(cat.name, index);
+                            final color = getSummaryChartColor(
+                              context,
+                              cat.name,
+                              index,
+                            );
 
                             return Padding(
                               padding: const EdgeInsets.only(bottom: 12),
                               child: Column(
                                 children: [
                                   Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Row(
-                                        children: [
-                                          Container(
-                                            width: 10,
-                                            height: 10,
-                                            decoration: BoxDecoration(
-                                              color: color,
-                                              shape: BoxShape.circle,
-                                            ),
+                                      Icon(
+                                        getCategoryIcon(cat.name),
+                                        color: color,
+                                        size: 18,
+                                      ),
+                                      const SizedBox(width: 10),
+                                      Expanded(
+                                        child: Text(
+                                          cat.name,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            color: p.text,
                                           ),
-                                          const SizedBox(width: 8),
-                                          Text(
-                                            cat.name,
-                                            style: TextStyle(
-                                              fontWeight: FontWeight.w600,
-                                              color: p.text,
-                                            ),
-                                          ),
-                                        ],
+                                        ),
                                       ),
                                       Column(
                                         crossAxisAlignment:
@@ -420,36 +676,36 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                               ),
                             );
                           }),
-                        Divider(color: p.border, height: 24),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Total Bulan Ini',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w700,
-                                color: p.text,
-                              ),
-                            ),
-                            Text(
-                              formatRupiah(activeMonth.total),
-                              style: AppTheme.tabularNumber.copyWith(
-                                color: p.expenseStrong,
-                                fontSize: 17,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ],
-                        ),
                       ],
                     ),
+                  ),
+                  if (dashboardData != null) ...[
+                    const SizedBox(height: 14),
+                    SpendingInsightsCard(
+                      largestCategory: dashboardData.largestCategoryInsight(),
+                      sevenDayComparison: dashboardData.sevenDayComparison(),
+                    ),
+                  ],
+                  const SizedBox(height: 14),
+                  ExpenseAdviceCard(
+                    selectedLabel: activeMonth.label,
+                    advice: _adviceByMonth[activeKey],
+                    isLoading: _isLoadingAdvice,
+                    errorMessage: _adviceError,
+                    onRequestAdvice: () => _requestAdvice(activeKey),
+                    onApplySuggestedBudget: (action) =>
+                        _applySuggestedBudget(activeKey, action),
+                    isApplyingBudget: _isApplyingBudget,
+                    onManageBudgets: widget.onNavigateHome ?? () {},
+                    budgetFeedbackMessage: _budgetFeedbackMessage,
+                    budgetFeedbackIsError: _budgetFeedbackIsError,
                   ),
                   const SizedBox(height: 14),
                   Container(
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
                       color: p.surface,
-                      borderRadius: BorderRadius.circular(16),
+                      borderRadius: BorderRadius.circular(LedgerRadius.card),
                       border: Border.all(color: p.border),
                     ),
                     child: Row(
@@ -460,7 +716,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                           children: [
                             Text(
                               'Total Seluruh Waktu',
-                              style: TextStyle(color: p.textMuted, fontSize: 11),
+                              style: TextStyle(color: p.textMuted, fontSize: 11.5),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -478,7 +734,7 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                           children: [
                             Text(
                               'Total Transaksi',
-                              style: TextStyle(color: p.textMuted, fontSize: 11),
+                              style: TextStyle(color: p.textMuted, fontSize: 11.5),
                             ),
                             const SizedBox(height: 2),
                             Text(
@@ -494,96 +750,63 @@ class _SummaryScreenState extends ConsumerState<SummaryScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 14),
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: p.surface,
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: p.border),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Riwayat Semua Bulan',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: p.text,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        ...summary.expensesByMonth.map((month) {
-                          final isSelected = month.key == activeKey;
-                          return InkWell(
-                            onTap: () {
-                              setState(() {
-                                _selectedMonthKey = month.key;
-                                _adviceError = null;
-                                _budgetFeedbackMessage = null;
-                              });
-                            },
-                            borderRadius: BorderRadius.circular(12),
-                            child: Container(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isSelected
-                                    ? p.primarySoft
-                                    : p.surfaceSubtle,
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(
-                                  color: isSelected ? p.primary : p.border,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        month.label,
-                                        style: TextStyle(
-                                          fontWeight: FontWeight.w600,
-                                          color: isSelected
-                                              ? p.primaryStrong
-                                              : p.text,
-                                        ),
-                                      ),
-                                      Text(
-                                        '${month.transactionCount} transaksi',
-                                        style: TextStyle(
-                                          color: p.textMuted,
-                                          fontSize: 12,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  Text(
-                                    formatRupiah(month.total),
-                                    style: AppTheme.tabularNumber.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      color: p.text,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        }),
-                      ],
-                    ),
-                  ),
                 ],
               );
             },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MomDeltaBadge extends StatelessWidget {
+  const _MomDeltaBadge({required this.deltaPct});
+
+  final int deltaPct;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.ledger;
+    final isUp = deltaPct > 0;
+    final isEqual = deltaPct == 0;
+    final fg = isEqual
+        ? p.textMuted
+        : isUp
+            ? p.expenseStrong
+            : p.incomeStrong;
+    final bg = isEqual
+        ? p.surfaceSubtle
+        : isUp
+            ? p.expenseSoft
+            : p.incomeSoft;
+    final icon = isEqual
+        ? Icons.remove_rounded
+        : isUp
+            ? Icons.trending_up_rounded
+            : Icons.trending_down_rounded;
+    final text = isEqual
+        ? 'Sama dgn bulan lalu'
+        : '${isUp ? '+' : ''}$deltaPct% vs bulan lalu';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: fg),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: AppTheme.tabularNumber.copyWith(
+              color: fg,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w700,
+            ),
           ),
         ],
       ),

@@ -34,17 +34,18 @@ class ExpenseAdviceCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.ledger;
     final currentAdvice = advice;
-    final (statusLabel, statusFg, statusBg, statusBorder) = switch (currentAdvice?.status) {
+    final (statusLabel, statusFg, statusBg, statusBorder) =
+        switch (currentAdvice?.status) {
       'kritis' => ('Perlu Penyesuaian', p.expenseStrong, p.expenseSoft, p.expense),
       'waspada' => ('Perlu Waspada', p.warningStrong, p.warningSoft, p.warning),
       _ => ('Kondisi Aman', p.incomeStrong, p.incomeSoft, p.income),
     };
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(LedgerSpacing.lg),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
         border: Border.all(color: p.border),
       ),
       child: Column(
@@ -53,17 +54,12 @@ class ExpenseAdviceCard extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: p.primarySoft,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
                 child: Icon(
                   Icons.auto_awesome_rounded,
                   color: p.primaryStrong,
-                  size: 17,
+                  size: 18,
                 ),
               ),
               const SizedBox(width: 10),
@@ -122,8 +118,8 @@ class ExpenseAdviceCard extends StatelessWidget {
             style: ElevatedButton.styleFrom(
               backgroundColor:
                   currentAdvice != null ? p.surfaceSubtle : p.primary,
-              foregroundColor: currentAdvice != null ? p.text : Colors.white,
-              minimumSize: const Size.fromHeight(42),
+              foregroundColor: currentAdvice != null ? p.text : p.onPrimary,
+              minimumSize: const Size.fromHeight(44),
               side: currentAdvice != null
                   ? BorderSide(color: p.border)
                   : BorderSide.none,
@@ -134,13 +130,13 @@ class ExpenseAdviceCard extends StatelessWidget {
                     height: 15,
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: currentAdvice != null ? p.text : Colors.white,
+                      color: currentAdvice != null ? p.text : p.onPrimary,
                     ),
                   )
                 : const Icon(Icons.auto_awesome_rounded, size: 17),
             label: Text(
               isLoading
-                  ? 'Menganalisis...'
+                  ? 'Menganalisis…'
                   : (currentAdvice != null
                         ? 'Perbarui Analisis'
                         : 'Minta Analisis AI'),
@@ -154,22 +150,21 @@ class ExpenseAdviceCard extends StatelessWidget {
             ),
           ],
           if (currentAdvice != null) ...[
-            Divider(color: p.border, height: 22),
-            if (currentAdvice.metrics != null || currentAdvice.forecast != null) ...[
-              _MetricsWrap(
+            Divider(color: p.border, height: 24),
+            if (currentAdvice.metrics != null ||
+                currentAdvice.forecast != null) ...[
+              _MetricsGrid(
                 metrics: currentAdvice.metrics,
                 forecast: currentAdvice.forecast,
               ),
-              const SizedBox(height: 10),
+              Divider(color: p.border, height: 22),
             ],
             if (currentAdvice.anomalies.isNotEmpty) ...[
               Container(
-                padding: const EdgeInsets.all(11),
+                padding: const EdgeInsets.only(left: 12, top: 2, bottom: 2),
                 decoration: BoxDecoration(
-                  color: p.warningSoft,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: p.warning.withValues(alpha: 0.45),
+                  border: Border(
+                    left: BorderSide(color: p.warning, width: 3),
                   ),
                 ),
                 child: Column(
@@ -210,7 +205,7 @@ class ExpenseAdviceCard extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
+              Divider(color: p.border, height: 22),
             ],
             Text(
               currentAdvice.summary,
@@ -224,13 +219,8 @@ class ExpenseAdviceCard extends StatelessWidget {
             const SizedBox(height: 10),
             ...List.generate(currentAdvice.recommendations.length, (index) {
               final tip = currentAdvice.recommendations[index];
-              return Container(
-                margin: const EdgeInsets.only(bottom: 6),
-                padding: const EdgeInsets.all(11),
-                decoration: BoxDecoration(
-                  color: p.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(10),
-                ),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 6),
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -247,7 +237,7 @@ class ExpenseAdviceCard extends StatelessWidget {
                       child: Text(
                         tip,
                         style: TextStyle(
-                          fontSize: 12,
+                          fontSize: 12.5,
                           height: 1.4,
                           color: p.text,
                         ),
@@ -258,69 +248,52 @@ class ExpenseAdviceCard extends StatelessWidget {
               );
             }),
             if (currentAdvice.suggestedBudgetAction != null) ...[
-              const SizedBox(height: 6),
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: p.primarySoft,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: p.primary.withValues(alpha: 0.25),
-                  ),
+              Divider(color: p.border, height: 22),
+              Text(
+                'Aksi cepat: Pasang batas anggaran ${currentAdvice.suggestedBudgetAction!.category} sebesar ${formatRupiah(currentAdvice.suggestedBudgetAction!.suggestedAmount)}/bulan (target hemat 10%).',
+                style: TextStyle(
+                  fontSize: 12,
+                  height: 1.4,
+                  color: p.text,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Text(
-                      'Aksi cepat: Pasang batas anggaran ${currentAdvice.suggestedBudgetAction!.category} sebesar ${formatRupiah(currentAdvice.suggestedBudgetAction!.suggestedAmount)}/bulan (target hemat 10%).',
-                      style: TextStyle(
-                        fontSize: 12,
-                        height: 1.4,
-                        color: p.text,
+              ),
+              const SizedBox(height: 10),
+              Row(
+                children: [
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: isApplyingBudget
+                          ? null
+                          : () => onApplySuggestedBudget(
+                              currentAdvice.suggestedBudgetAction!,
+                            ),
+                      style: ElevatedButton.styleFrom(
+                        minimumSize: const Size.fromHeight(44),
+                      ),
+                      icon: isApplyingBudget
+                          ? SizedBox(
+                              width: 14,
+                              height: 14,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: p.onPrimary,
+                              ),
+                            )
+                          : const Icon(
+                              Icons.account_balance_wallet_outlined,
+                              size: 16,
+                            ),
+                      label: Text(
+                        isApplyingBudget ? 'Menyimpan…' : 'Terapkan Budget',
                       ),
                     ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: isApplyingBudget
-                                ? null
-                                : () => onApplySuggestedBudget(
-                                    currentAdvice.suggestedBudgetAction!,
-                                  ),
-                            style: ElevatedButton.styleFrom(
-                              minimumSize: const Size.fromHeight(38),
-                            ),
-                            icon: isApplyingBudget
-                                ? const SizedBox(
-                                    width: 14,
-                                    height: 14,
-                                    child: CircularProgressIndicator(
-                                      strokeWidth: 2,
-                                      color: Colors.white,
-                                    ),
-                                  )
-                                : const Icon(
-                                    Icons.account_balance_wallet_outlined,
-                                    size: 16,
-                                  ),
-                            label: Text(
-                              isApplyingBudget
-                                  ? 'Menyimpan...'
-                                  : 'Terapkan Budget',
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        TextButton(
-                          onPressed: onManageBudgets,
-                          child: const Text('Kelola'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(width: 8),
+                  TextButton(
+                    onPressed: onManageBudgets,
+                    child: const Text('Kelola'),
+                  ),
+                ],
               ),
             ],
             if (budgetFeedbackMessage != null &&
@@ -363,14 +336,14 @@ class _StatusChip extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(999),
+        borderRadius: BorderRadius.circular(LedgerRadius.pill),
         border: Border.all(color: border),
       ),
       child: Text(
         label,
         style: TextStyle(
           color: fg,
-          fontSize: 11,
+          fontSize: 11.5,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -378,8 +351,8 @@ class _StatusChip extends StatelessWidget {
   }
 }
 
-class _MetricsWrap extends StatelessWidget {
-  const _MetricsWrap({this.metrics, this.forecast});
+class _MetricsGrid extends StatelessWidget {
+  const _MetricsGrid({this.metrics, this.forecast});
 
   final AdviceMetrics? metrics;
   final AdviceForecast? forecast;
@@ -410,35 +383,28 @@ class _MetricsWrap extends StatelessWidget {
     ];
 
     return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+      spacing: LedgerSpacing.lg,
+      runSpacing: LedgerSpacing.sm,
       children: items
           .map(
-            (item) => Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: p.surfaceSubtle,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    item.$1,
-                    style: TextStyle(color: p.textMuted, fontSize: 10),
+            (item) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  item.$1,
+                  style: TextStyle(color: p.textMuted, fontSize: 11),
+                ),
+                const SizedBox(height: 1),
+                Text(
+                  item.$2,
+                  style: AppTheme.tabularNumber.copyWith(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: p.text,
                   ),
-                  const SizedBox(height: 1),
-                  Text(
-                    item.$2,
-                    style: AppTheme.tabularNumber.copyWith(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: p.text,
-                    ),
-                  ),
-                ],
-              ),
+                ),
+              ],
             ),
           )
           .toList(),

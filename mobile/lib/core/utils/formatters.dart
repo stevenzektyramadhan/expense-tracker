@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
+import '../theme/app_theme.dart';
+
 /// Default expense categories matching `src/lib/finance.js`.
 const List<String> defaultExpenseCategories = [
   'Makanan',
@@ -65,17 +67,39 @@ class ThousandSeparatorInputFormatter extends TextInputFormatter {
   }
 }
 
-Color getCategoryColor(String category) {
-  return switch (category) {
-    'Makanan' => const Color(0xFF22C55E),
-    'Transportasi' => const Color(0xFF3B82F6),
-    'Belanja' => const Color(0xFFA855F7),
-    'Jajan' => const Color(0xFFF59E0B),
-    'Minuman' => const Color(0xFF06B6D4),
-    'Hiburan' => const Color(0xFFEC4899),
-    'Kesehatan' => const Color(0xFFEF4444),
-    _ => const Color(0xFF6B7280),
-  };
+String formatCompactRupiah(num amount) {
+  final absVal = amount.abs();
+  final sign = amount < 0 ? '-' : '';
+  if (absVal >= 1000000) {
+    final jt = absVal / 1000000;
+    final label = jt == jt.roundToDouble()
+        ? jt.toStringAsFixed(0)
+        : jt.toStringAsFixed(1).replaceAll('.', ',');
+    return '$sign${label}jt';
+  }
+  if (absVal >= 1000) {
+    final rb = absVal / 1000;
+    final label = rb == rb.roundToDouble()
+        ? rb.toStringAsFixed(0)
+        : rb.toStringAsFixed(1).replaceAll('.', ',');
+    return '$sign${label}rb';
+  }
+  return '$sign${absVal.round()}';
+}
+
+String formatRelativeDateHeader(DateTime date, [DateTime? referenceNow]) {
+  final local = date.toLocal();
+  final now = (referenceNow ?? DateTime.now()).toLocal();
+  final dateOnly = DateTime(local.year, local.month, local.day);
+  final todayOnly = DateTime(now.year, now.month, now.day);
+  final diffDays = todayOnly.difference(dateOnly).inDays;
+  if (diffDays == 0) return 'Hari Ini';
+  if (diffDays == 1) return 'Kemarin';
+  return formatDateId(local);
+}
+
+Color getCategoryColor(String category, {LedgerPalette? palette}) {
+  return (palette ?? LedgerPalette.light).categoryColor(category);
 }
 
 IconData getCategoryIcon(String category) {

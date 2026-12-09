@@ -3,16 +3,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/formatters.dart';
-import '../../auth/presentation/auth_providers.dart';
+import '../../../core/widgets/category_icon_badge.dart';
+import '../../../core/widgets/ledger_skeleton.dart';
 import '../../income/presentation/income_form_sheet.dart';
+import '../../summary/presentation/widgets/category_donut_chart.dart';
 import '../domain/models.dart';
 import 'dashboard_providers.dart';
 import 'widgets/allowance_modal.dart';
 import 'widgets/category_budget_section.dart';
 import 'widgets/expense_detail_sheet.dart';
-import 'widgets/spending_insights_card.dart';
 
-class DashboardScreen extends ConsumerStatefulWidget {
+class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({
     super.key,
     required this.onNavigateTab,
@@ -21,32 +22,9 @@ class DashboardScreen extends ConsumerStatefulWidget {
   final ValueChanged<int> onNavigateTab;
 
   @override
-  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
-}
-
-class _DashboardScreenState extends ConsumerState<DashboardScreen> {
-  final _searchController = TextEditingController();
-  bool _showFilters = false;
-  bool _showAllExpenses = false;
-
-  @override
-  void dispose() {
-    _searchController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final p = context.ledger;
-    final user = ref.watch(currentUserProvider);
     final dashboardAsync = ref.watch(dashboardDataProvider);
-    final filterState = ref.watch(dashboardFilterProvider);
-    final filteredExpenses = ref.watch(filteredExpensesProvider);
-
-    final fullName = user?.userMetadata?['full_name'] as String?;
-    final displayName = (fullName != null && fullName.trim().isNotEmpty)
-        ? fullName.trim()
-        : (user?.email ?? 'Pengguna');
 
     return RefreshIndicator(
       color: p.primary,
@@ -57,10 +35,13 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       },
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        padding: const EdgeInsets.fromLTRB(
+          LedgerSpacing.lg,
+          LedgerSpacing.md,
+          LedgerSpacing.lg,
+          LedgerSpacing.xxl + LedgerSpacing.xs,
+        ),
         children: [
-          _GreetingHeader(displayName: displayName),
-          const SizedBox(height: 16),
           dashboardAsync.when(
             loading: () => const _DashboardLoadingBody(),
             error: (error, _) => _DashboardErrorCard(
@@ -70,23 +51,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             data: (data) => _DashboardContent(
               data: data,
-              filterState: filterState,
-              filteredExpenses: filteredExpenses,
-              searchController: _searchController,
-              showFilters: _showFilters,
-              showAllExpenses: _showAllExpenses,
-              onToggleFilters: () {
-                setState(() => _showFilters = !_showFilters);
-              },
-              onToggleShowAllExpenses: () {
-                setState(() => _showAllExpenses = !_showAllExpenses);
-              },
               onEditBudget: () => showAllowanceModal(
                 context,
                 existingAllowance: data.allowance,
                 initialBaseBudget: data.baseBudget,
               ),
-              onNavigateTab: widget.onNavigateTab,
+              onNavigateTab: onNavigateTab,
             ),
           ),
         ],
@@ -95,148 +65,93 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   }
 }
 
-class _GreetingHeader extends StatelessWidget {
-  const _GreetingHeader({required this.displayName});
+class _RecentEntry {
+  const _RecentEntry.expense(ExpenseModel this.expense)
+      : income = null,
+        isExpense = true;
 
-  final String displayName;
+  const _RecentEntry.income(IncomeModel this.income)
+      : expense = null,
+        isExpense = false;
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.ledger;
-    return Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'Selamat datang kembali,',
-                style: TextStyle(color: p.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                displayName,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.w700,
-                  color: p.text,
-                  letterSpacing: -0.3,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Container(
-          width: 40,
-          height: 40,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: p.primarySoft,
-            border: Border.all(color: p.primary.withValues(alpha: 0.25)),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            displayName.isNotEmpty ? displayName[0].toUpperCase() : 'K',
-            style: TextStyle(
-              color: p.primaryStrong,
-              fontWeight: FontWeight.w700,
-              fontSize: 16,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  final ExpenseModel? expense;
+  final IncomeModel? income;
+  final bool isExpense;
+
+  DateTime get date => isExpense ? expense!.date : income!.date;
 }
 
-class _DashboardContent extends ConsumerWidget {
+class _DashboardContent extends StatelessWidget {
   const _DashboardContent({
     required this.data,
-    required this.filterState,
-    required this.filteredExpenses,
-    required this.searchController,
-    required this.showFilters,
-    required this.showAllExpenses,
-    required this.onToggleFilters,
-    required this.onToggleShowAllExpenses,
     required this.onEditBudget,
     required this.onNavigateTab,
   });
 
-  static const _initialVisibleExpensesCount = 5;
-
   final DashboardData data;
-  final DashboardFilterState filterState;
-  final List<ExpenseModel> filteredExpenses;
-  final TextEditingController searchController;
-  final bool showFilters;
-  final bool showAllExpenses;
-  final VoidCallback onToggleFilters;
-  final VoidCallback onToggleShowAllExpenses;
   final VoidCallback onEditBudget;
   final ValueChanged<int> onNavigateTab;
 
+  List<CategorySummaryItem> _buildCategoryOverview(List<ExpenseModel> expenses) {
+    final totals = <String, int>{};
+    final counts = <String, int>{};
+    for (final e in expenses) {
+      if (e.amount <= 0) continue;
+      final cat = e.category.trim().isEmpty ? 'Lainnya' : e.category.trim();
+      totals[cat] = (totals[cat] ?? 0) + e.amount;
+      counts[cat] = (counts[cat] ?? 0) + 1;
+    }
+    final list = totals.entries
+        .map(
+          (entry) => CategorySummaryItem(
+            name: entry.key,
+            amount: entry.value,
+            count: counts[entry.key] ?? 0,
+          ),
+        )
+        .toList()
+      ..sort((a, b) => b.amount.compareTo(a.amount));
+    return list;
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final p = context.ledger;
     final periodExpenses = data.periodExpenses();
     final totalExpense = data.totalPeriodExpense();
     final totalAdditionalIncome = data.totalAdditionalIncome;
     final baseBudget = data.baseBudget;
     final remainingBudget = data.remainingBudget;
-    final totalBudget = data.allowance?.amount ?? (baseBudget + totalAdditionalIncome);
-    final avgPerTransaction = data.avgPerTransaction();
-    final latestIncomes = data.incomes.take(3).toList();
+    final totalBudget =
+        data.allowance?.amount ?? (baseBudget + totalAdditionalIncome);
 
-    final currentMonth = formatMonthYearId(DateTime.now());
-    final uniqueMonths = <String>{
-      currentMonth,
-      ...data.expenses.map((e) => formatMonthYearId(e.date)),
-    }.toList();
+    final categoryOverview = _buildCategoryOverview(periodExpenses);
+
+    final recentItems = <_RecentEntry>[
+      ...data.expenses.map(_RecentEntry.expense),
+      ...data.incomes.map(_RecentEntry.income),
+    ]..sort((a, b) => b.date.compareTo(a.date));
+    final visibleRecent = recentItems.take(5).toList();
 
     final categories = <String>{
       ...defaultExpenseCategories,
       ...data.expenses.map((e) => e.category),
     }.toList();
 
-    final selectedMonth =
-        filterState.month == 'all' || uniqueMonths.contains(filterState.month)
-        ? filterState.month
-        : 'all';
-
-    final selectedCategory =
-        filterState.category == 'all' ||
-            categories.contains(filterState.category)
-        ? filterState.category
-        : 'all';
-
-    final hasActiveFilterOrSearch =
-        filterState.searchQuery.trim().isNotEmpty ||
-        selectedCategory != 'all' ||
-        selectedMonth != currentMonth ||
-        filterState.sortOrder != ExpenseSortOrder.newest;
-    final canToggleExpenses =
-        !hasActiveFilterOrSearch &&
-        filteredExpenses.length > _initialVisibleExpensesCount;
-    final visibleExpenses =
-        (showAllExpenses || !canToggleExpenses)
-        ? filteredExpenses
-        : filteredExpenses.take(_initialVisibleExpensesCount).toList();
-
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (data.allowance == null) ...[
           Container(
-            margin: const EdgeInsets.only(bottom: 12),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            margin: const EdgeInsets.only(bottom: LedgerSpacing.md),
+            padding: const EdgeInsets.symmetric(
+              horizontal: LedgerSpacing.md + 2,
+              vertical: LedgerSpacing.md,
+            ),
             decoration: BoxDecoration(
               color: p.warningSoft,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.warning.withValues(alpha: 0.4)),
+              borderRadius: BorderRadius.circular(LedgerRadius.control),
+              border: Border.all(color: p.warning.withValues(alpha: 0.45)),
             ),
             child: Row(
               children: [
@@ -248,7 +163,7 @@ class _DashboardContent extends ConsumerWidget {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Atur uang saku bulan ini untuk mulai mencatat pengeluaran.',
+                    'Atur uang saku bulan ini untuk mulai memantau sisa budget.',
                     style: TextStyle(fontSize: 12, color: p.text),
                   ),
                 ),
@@ -262,8 +177,9 @@ class _DashboardContent extends ConsumerWidget {
         ],
         _HeroBalanceCard(
           frequency: data.currentFrequency,
-          semesterRangeLabel:
-              data.allowance?.isSemester == true ? data.allowance!.semesterRangeLabel : null,
+          semesterRangeLabel: data.allowance?.isSemester == true
+              ? data.allowance!.semesterRangeLabel
+              : null,
           safeMonthlyAllowance: data.allowance?.safeMonthlyAllowance(),
           remainingBudget: remainingBudget,
           totalBudget: totalBudget,
@@ -272,218 +188,48 @@ class _DashboardContent extends ConsumerWidget {
           totalAdditionalIncome: totalAdditionalIncome,
           onEditBudget: onEditBudget,
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: LedgerSpacing.md),
         Row(
           children: [
             Expanded(
-              child: _LedgerMetricCard(
+              child: _TintedKpiCard(
                 label: 'Pengeluaran',
                 value: totalExpense > 0
                     ? '-${formatRupiah(totalExpense)}'
                     : formatRupiah(0),
+                subtitle: '${periodExpenses.length} transaksi',
                 icon: Icons.north_east_rounded,
-                valueColor: totalExpense > 0 ? p.expenseStrong : p.text,
+                background: p.expenseSoft,
+                accentColor: p.expenseStrong,
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: _LedgerMetricCard(
+              child: _TintedKpiCard(
                 label: 'Pemasukan',
-                value: formatRupiah(totalAdditionalIncome),
+                value: totalAdditionalIncome > 0
+                    ? '+${formatRupiah(totalAdditionalIncome)}'
+                    : formatRupiah(0),
+                subtitle: '${data.incomes.length} top-up',
                 icon: Icons.south_west_rounded,
-                valueColor: totalAdditionalIncome > 0 ? p.incomeStrong : p.text,
+                background: p.incomeSoft,
+                accentColor: p.incomeStrong,
               ),
             ),
           ],
         ),
-        const SizedBox(height: 8),
-        _CompactStatsStrip(
-          transactionCount: periodExpenses.length,
-          avgPerTransaction: avgPerTransaction,
+        const SizedBox(height: LedgerSpacing.md + 2),
+        _MiniOverviewCard(
+          categories: categoryOverview,
+          totalExpense: totalExpense,
+          onOpenSummary: () => onNavigateTab(3),
         ),
-        const SizedBox(height: 12),
-        _QuickActionRow(
-          onAddExpense: () => onNavigateTab(1),
-          onAddIncome: () => showIncomeFormSheet(context),
-        ),
-        const SizedBox(height: 18),
+        const SizedBox(height: LedgerSpacing.lg + 2),
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
             Text(
-              'Transaksi Pengeluaran',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: p.text,
-              ),
-            ),
-            Text(
-              filterState.sortOrder == ExpenseSortOrder.newest
-                  ? 'Terbaru'
-                  : 'Terlama',
-              style: TextStyle(
-                color: p.primaryStrong,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
-                controller: searchController,
-                onChanged: (value) => ref
-                    .read(dashboardFilterProvider.notifier)
-                    .setSearchQuery(value),
-                decoration: const InputDecoration(
-                  hintText: 'Cari deskripsi atau kategori...',
-                  prefixIcon: Icon(Icons.search_rounded),
-                ),
-              ),
-            ),
-            const SizedBox(width: 10),
-            InkWell(
-              onTap: onToggleFilters,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                height: 48,
-                width: 48,
-                decoration: BoxDecoration(
-                  color: showFilters ? p.primary : p.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color: showFilters ? p.primary : p.border,
-                  ),
-                ),
-                child: Icon(
-                  showFilters
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.tune_rounded,
-                  color: showFilters ? Colors.white : p.textMuted,
-                ),
-              ),
-            ),
-          ],
-        ),
-        if (showFilters) ...[
-          const SizedBox(height: 12),
-          _FilterDropdown<String>(
-            value: selectedMonth,
-            items: [
-              const DropdownMenuItem(value: 'all', child: Text('Semua Bulan')),
-              ...uniqueMonths.map(
-                (m) => DropdownMenuItem(value: m, child: Text(m)),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(dashboardFilterProvider.notifier).setMonth(value);
-              }
-            },
-          ),
-          const SizedBox(height: 10),
-          _FilterDropdown<String>(
-            value: selectedCategory,
-            items: [
-              const DropdownMenuItem(
-                value: 'all',
-                child: Text('Semua Kategori'),
-              ),
-              ...categories.map(
-                (c) => DropdownMenuItem(value: c, child: Text(c)),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(dashboardFilterProvider.notifier).setCategory(value);
-              }
-            },
-          ),
-          const SizedBox(height: 10),
-          _FilterDropdown<ExpenseSortOrder>(
-            value: filterState.sortOrder,
-            items: const [
-              DropdownMenuItem(
-                value: ExpenseSortOrder.newest,
-                child: Text('Tanggal terbaru'),
-              ),
-              DropdownMenuItem(
-                value: ExpenseSortOrder.oldest,
-                child: Text('Tanggal terlama'),
-              ),
-            ],
-            onChanged: (value) {
-              if (value != null) {
-                ref.read(dashboardFilterProvider.notifier).setSortOrder(value);
-              }
-            },
-          ),
-        ],
-        const SizedBox(height: 10),
-        if (visibleExpenses.isEmpty)
-          Container(
-            padding: const EdgeInsets.symmetric(vertical: 26, horizontal: 16),
-            decoration: BoxDecoration(
-              color: p.surface,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: p.border),
-            ),
-            child: Text(
-              'Belum ada pengeluaran untuk filter ini.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: p.textMuted, fontSize: 13),
-            ),
-          )
-        else ...[
-          ...visibleExpenses.map(
-            (expense) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: _ExpenseListTile(
-                expense: expense,
-                onTap: () => showExpenseDetailSheet(context, expense),
-              ),
-            ),
-          ),
-          if (canToggleExpenses)
-            Padding(
-              padding: const EdgeInsets.only(top: 2),
-              child: OutlinedButton.icon(
-                onPressed: onToggleShowAllExpenses,
-                style: OutlinedButton.styleFrom(
-                  backgroundColor: p.surface,
-                  minimumSize: const Size.fromHeight(42),
-                ),
-                icon: Icon(
-                  showAllExpenses
-                      ? Icons.expand_less_rounded
-                      : Icons.expand_more_rounded,
-                  size: 18,
-                ),
-                label: Text(
-                  showAllExpenses
-                      ? 'Tampilkan ringkas'
-                      : 'Lihat semua (${filteredExpenses.length})',
-                ),
-              ),
-            ),
-        ],
-        const SizedBox(height: 18),
-        CategoryBudgetSection(expenseCategories: categories),
-        const SizedBox(height: 14),
-        SpendingInsightsCard(
-          largestCategory: data.largestCategoryInsight(),
-          sevenDayComparison: data.sevenDayComparison(),
-        ),
-        const SizedBox(height: 18),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            Text(
-              'Pendapatan Terbaru',
+              'Transaksi Terbaru',
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.w700,
@@ -491,79 +237,65 @@ class _DashboardContent extends ConsumerWidget {
               ),
             ),
             TextButton(
-              onPressed: () => onNavigateTab(2),
+              onPressed: () => onNavigateTab(1),
               child: const Text('Lihat Semua'),
             ),
           ],
         ),
         const SizedBox(height: 6),
-        if (latestIncomes.isEmpty)
+        if (visibleRecent.isEmpty)
           Container(
-            padding: const EdgeInsets.symmetric(vertical: 22, horizontal: 16),
+            padding: const EdgeInsets.symmetric(
+              vertical: LedgerSpacing.xxl,
+              horizontal: LedgerSpacing.lg,
+            ),
             decoration: BoxDecoration(
               color: p.surface,
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(LedgerRadius.card),
               border: Border.all(color: p.border),
             ),
             child: Text(
-              'Belum ada pendapatan tambahan.',
+              'Belum ada transaksi tercatat. Ketuk tombol + di bawah untuk mulai mencatat.',
               textAlign: TextAlign.center,
               style: TextStyle(color: p.textMuted, fontSize: 13),
             ),
           )
         else
-          ...latestIncomes.map(
-            (income) => Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Container(
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(color: p.border),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Container(
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(LedgerRadius.card),
+              border: Border.all(color: p.border),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Column(
+              children: List.generate(visibleRecent.length, (idx) {
+                final entry = visibleRecent[idx];
+                final isLast = idx == visibleRecent.length - 1;
+                return Column(
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            (income.source != null &&
-                                    income.source!.trim().isNotEmpty)
-                                ? income.source!
-                                : 'Pendapatan tambahan',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: 14,
-                              color: p.text,
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            formatDateId(income.date),
-                            style: TextStyle(
-                              color: p.textMuted,
-                              fontSize: 12,
-                            ),
-                          ),
-                        ],
-                      ),
+                    _RecentTransactionRow(
+                      entry: entry,
+                      onTap: () {
+                        if (entry.isExpense) {
+                          showExpenseDetailSheet(context, entry.expense!);
+                        } else {
+                          showIncomeFormSheet(
+                            context,
+                            existingIncome: entry.income,
+                          );
+                        }
+                      },
                     ),
-                    Text(
-                      '+${formatRupiah(income.amount)}',
-                      style: AppTheme.tabularNumber.copyWith(
-                        color: p.incomeStrong,
-                        fontWeight: FontWeight.w700,
-                        fontSize: 14,
-                      ),
-                    ),
+                    if (!isLast)
+                      Divider(height: 1, indent: 66, color: p.border),
                   ],
-                ),
-              ),
+                );
+              }),
             ),
           ),
+        const SizedBox(height: LedgerSpacing.lg + 2),
+        CategoryBudgetSection(expenseCategories: categories),
       ],
     );
   }
@@ -595,29 +327,36 @@ class _HeroBalanceCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final periodLabel = frequency == 'semester'
         ? 'Semester ini'
         : frequency == 'weekly'
             ? 'Minggu ini'
             : 'Bulan ini';
-    final usageRatio = totalBudget > 0
-        ? (totalExpense / totalBudget).clamp(0.0, 1.0)
-        : 0.0;
-    final usagePercent = totalBudget > 0
-        ? ((totalExpense / totalBudget) * 100).round()
-        : 0;
-    final progressColor = usageRatio >= 0.9
-        ? p.expense
-        : usageRatio >= 0.75
-            ? p.warning
-            : p.primary;
+    final usageRatio =
+        totalBudget > 0 ? (totalExpense / totalBudget).clamp(0.0, 1.0) : 0.0;
+    final usagePercent =
+        totalBudget > 0 ? ((totalExpense / totalBudget) * 100).round() : 0;
 
     return Container(
-      padding: const EdgeInsets.all(18),
+      padding: const EdgeInsets.all(LedgerSpacing.xl),
       decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: p.border),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [p.heroStart, p.heroEnd],
+        ),
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
+        border: isDark ? Border.all(color: p.border) : null,
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -625,68 +364,101 @@ class _HeroBalanceCard extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 36,
-                height: 36,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: p.primarySoft,
-                  borderRadius: BorderRadius.circular(10),
+                  color: p.onHero.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(LedgerRadius.pill),
                 ),
-                child: Icon(
-                  Icons.account_balance_wallet_rounded,
-                  color: p.primaryStrong,
-                  size: 18,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
+                    Icon(
+                      Icons.account_balance_wallet_rounded,
+                      size: 13,
+                      color: p.onHero,
+                    ),
+                    const SizedBox(width: 6),
                     Text(
-                      'Sisa Anggaran · $periodLabel',
+                      'Sisa Budget ($periodLabel)',
                       style: TextStyle(
-                        color: p.textMuted,
+                        color: p.onHero,
                         fontSize: 12,
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Text(
-                      totalBudget > 0
-                          ? semesterRangeLabel != null
-                              ? '$semesterRangeLabel · $usagePercent% terpakai'
-                              : '$usagePercent% terpakai dari ${formatRupiah(totalBudget)}'
-                          : 'Budget periode belum diatur',
-                      style: TextStyle(color: p.textMuted, fontSize: 11),
-                    ),
                   ],
                 ),
               ),
-              OutlinedButton.icon(
-                onPressed: onEditBudget,
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  side: BorderSide(color: p.border),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(10),
+              const Spacer(),
+              Semantics(
+                button: true,
+                label: 'Atur uang saku',
+                child: InkWell(
+                  onTap: onEditBudget,
+                  borderRadius: BorderRadius.circular(LedgerRadius.pill),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Center(
+                      heightFactor: 1,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
+                        decoration: BoxDecoration(
+                          color: p.onHero.withValues(alpha: 0.16),
+                          borderRadius:
+                              BorderRadius.circular(LedgerRadius.pill),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.edit_outlined,
+                              size: 14,
+                              color: p.onHero,
+                            ),
+                            const SizedBox(width: 5),
+                            Text(
+                              'Atur',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: p.onHero,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
                   ),
-                ),
-                icon: Icon(Icons.edit_outlined, size: 14, color: p.text),
-                label: Text(
-                  'Edit',
-                  style: TextStyle(fontSize: 12, color: p.text),
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 10),
           Text(
             formatRupiah(remainingBudget),
             style: AppTheme.tabularNumber.copyWith(
               fontSize: 30,
-              fontWeight: FontWeight.w800,
-              letterSpacing: -0.6,
-              color: remainingBudget < 0 ? p.expenseStrong : p.text,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.5,
+              color: remainingBudget < 0 ? p.onHeroDanger : p.onHero,
+            ),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            totalBudget > 0
+                ? semesterRangeLabel != null
+                    ? '$semesterRangeLabel ($usagePercent% terpakai)'
+                    : '$usagePercent% terpakai dari ${formatRupiah(totalBudget)}'
+                : 'Budget periode belum diatur',
+            style: TextStyle(
+              color: p.onHeroMuted,
+              fontSize: 12,
             ),
           ),
           if (safeMonthlyAllowance != null) ...[
@@ -695,26 +467,30 @@ class _HeroBalanceCard extends StatelessWidget {
               'Batas aman ~${formatRupiah(safeMonthlyAllowance!)}/bulan',
               style: AppTheme.tabularNumber.copyWith(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: p.primaryStrong,
+                fontWeight: FontWeight.w700,
+                color: p.onHeroWarning,
               ),
             ),
           ],
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(LedgerRadius.pill),
             child: LinearProgressIndicator(
               value: usageRatio,
               minHeight: 7,
-              backgroundColor: p.surfaceSubtle,
-              valueColor: AlwaysStoppedAnimation<Color>(progressColor),
+              backgroundColor: p.onHero.withValues(alpha: 0.18),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                usageRatio >= 0.9 ? p.onHeroDanger : p.onHeroWarning,
+              ),
             ),
           ),
           const SizedBox(height: 14),
           Container(
             padding: const EdgeInsets.only(top: 12),
             decoration: BoxDecoration(
-              border: Border(top: BorderSide(color: p.border)),
+              border: Border(
+                top: BorderSide(color: p.onHero.withValues(alpha: 0.16)),
+              ),
             ),
             child: Row(
               children: [
@@ -724,40 +500,50 @@ class _HeroBalanceCard extends StatelessWidget {
                     children: [
                       Text(
                         'Budget Awal',
-                        style: TextStyle(color: p.textMuted, fontSize: 11),
+                        style: TextStyle(
+                          color: p.onHeroMuted,
+                          fontSize: 11.5,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         formatRupiah(baseBudget),
                         style: AppTheme.tabularNumber.copyWith(
-                          fontSize: 13,
+                          fontSize: 13.5,
                           fontWeight: FontWeight.w700,
-                          color: p.text,
+                          color: p.onHero,
                         ),
                       ),
                     ],
                   ),
                 ),
-                Container(width: 1, height: 28, color: p.border),
+                Container(
+                  width: 1,
+                  height: 28,
+                  color: p.onHero.withValues(alpha: 0.16),
+                ),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(left: 12),
+                    padding: const EdgeInsets.only(left: 14),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           'Tambahan',
-                          style: TextStyle(color: p.textMuted, fontSize: 11),
+                          style: TextStyle(
+                            color: p.onHeroMuted,
+                            fontSize: 11.5,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           formatRupiah(totalAdditionalIncome),
                           style: AppTheme.tabularNumber.copyWith(
-                            fontSize: 13,
+                            fontSize: 13.5,
                             fontWeight: FontWeight.w700,
                             color: totalAdditionalIncome > 0
-                                ? p.incomeStrong
-                                : p.text,
+                                ? p.onHeroPositive
+                                : p.onHero,
                           ),
                         ),
                       ],
@@ -773,54 +559,49 @@ class _HeroBalanceCard extends StatelessWidget {
   }
 }
 
-class _LedgerMetricCard extends StatelessWidget {
-  const _LedgerMetricCard({
+class _TintedKpiCard extends StatelessWidget {
+  const _TintedKpiCard({
     required this.label,
     required this.value,
+    required this.subtitle,
     required this.icon,
-    required this.valueColor,
+    required this.background,
+    required this.accentColor,
   });
 
   final String label;
   final String value;
+  final String subtitle;
   final IconData icon;
-  final Color valueColor;
+  final Color background;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
-
     return Container(
-      padding: const EdgeInsets.all(14),
+      padding: const EdgeInsets.all(LedgerSpacing.md + 2),
       decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
+        color: background,
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
+        border: Border.all(color: accentColor.withValues(alpha: 0.18)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Container(
-                width: 24,
-                height: 24,
-                decoration: BoxDecoration(
-                  color: p.surfaceSubtle,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Icon(icon, size: 14, color: p.textMuted),
-              ),
-              const SizedBox(width: 6),
+              Icon(icon, size: 15, color: accentColor),
+              const SizedBox(width: 5),
               Expanded(
                 child: Text(
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: p.textMuted,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
+                    color: p.text,
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
                   ),
                 ),
               ),
@@ -832,242 +613,257 @@ class _LedgerMetricCard extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: AppTheme.tabularNumber.copyWith(
-              color: valueColor,
-              fontSize: 16,
+              color: accentColor,
+              fontSize: 16.5,
               fontWeight: FontWeight.w700,
             ),
           ),
+          const SizedBox(height: 2),
+          Text(
+            subtitle,
+            style: TextStyle(
+              color: p.textMuted,
+              fontSize: 11.5,
+              fontWeight: FontWeight.w500,
+            ),
+          ),
         ],
       ),
     );
   }
 }
 
-class _CompactStatsStrip extends StatelessWidget {
-  const _CompactStatsStrip({
-    required this.transactionCount,
-    required this.avgPerTransaction,
+class _MiniOverviewCard extends StatelessWidget {
+  const _MiniOverviewCard({
+    required this.categories,
+    required this.totalExpense,
+    required this.onOpenSummary,
   });
 
-  final int transactionCount;
-  final double avgPerTransaction;
+  final List<CategorySummaryItem> categories;
+  final int totalExpense;
+  final VoidCallback onOpenSummary;
 
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
+    final topCategories = categories.take(4).toList();
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.all(LedgerSpacing.lg),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
         border: Border.all(color: p.border),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 15,
-            color: p.textMuted,
-          ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              '$transactionCount transaksi · Rata-rata ${formatRupiah(avgPerTransaction)}',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: AppTheme.tabularNumber.copyWith(
-                color: p.textMuted,
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                'Ringkasan Kategori',
+                style: TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
               ),
-            ),
+              Semantics(
+                button: true,
+                label: 'Lihat detail ringkasan kategori',
+                child: InkWell(
+                  onTap: onOpenSummary,
+                  borderRadius: BorderRadius.circular(LedgerRadius.pill),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: LedgerSpacing.sm,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Detail',
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: p.primaryStrong,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            size: 16,
+                            color: p.primaryStrong,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
+          const SizedBox(height: 8),
+          if (topCategories.isEmpty || totalExpense <= 0)
+            Padding(
+              padding: const EdgeInsets.symmetric(
+                vertical: LedgerSpacing.md,
+                horizontal: LedgerSpacing.sm,
+              ),
+              child: Text(
+                'Belum ada pengeluaran di periode aktif.',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: p.textMuted, fontSize: 12.5),
+              ),
+            )
+          else
+            Row(
+              children: [
+                CategoryDonutChart(
+                  categories: categories,
+                  totalAmount: totalExpense,
+                  size: 122,
+                  strokeWidth: 20,
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    children: List.generate(topCategories.length, (idx) {
+                      final item = topCategories[idx];
+                      final pct = ((item.amount / totalExpense) * 100).round();
+                      final color =
+                          getSummaryChartColor(context, item.name, idx);
+                      return Padding(
+                        padding: EdgeInsets.only(
+                          bottom: idx == topCategories.length - 1 ? 0 : 8,
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 9,
+                              height: 9,
+                              decoration: BoxDecoration(
+                                color: color,
+                                shape: BoxShape.circle,
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                item.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: p.text,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Text(
+                              '$pct%',
+                              style: AppTheme.tabularNumber.copyWith(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: p.textMuted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            ),
         ],
       ),
     );
   }
 }
 
-class _QuickActionRow extends StatelessWidget {
-  const _QuickActionRow({
-    required this.onAddExpense,
-    required this.onAddIncome,
-  });
-
-  final VoidCallback onAddExpense;
-  final VoidCallback onAddIncome;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.ledger;
-    return Row(
-      children: [
-        Expanded(
-          child: ElevatedButton.icon(
-            onPressed: onAddExpense,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size.fromHeight(44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text(
-              'Pengeluaran',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: OutlinedButton.icon(
-            onPressed: onAddIncome,
-            style: OutlinedButton.styleFrom(
-              backgroundColor: p.surface,
-              minimumSize: const Size.fromHeight(44),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-            ),
-            icon: Icon(Icons.add_rounded, size: 18, color: p.incomeStrong),
-            label: const Text(
-              'Pemasukan',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _FilterDropdown<T> extends StatelessWidget {
-  const _FilterDropdown({
-    required this.value,
-    required this.items,
-    required this.onChanged,
-  });
-
-  final T value;
-  final List<DropdownMenuItem<T>> items;
-  final ValueChanged<T?> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.ledger;
-    return DropdownButtonFormField<T>(
-      initialValue: value,
-      items: items,
-      onChanged: onChanged,
-      dropdownColor: p.surface,
-      decoration: const InputDecoration(),
-    );
-  }
-}
-
-class _ExpenseListTile extends StatelessWidget {
-  const _ExpenseListTile({
-    required this.expense,
+class _RecentTransactionRow extends StatelessWidget {
+  const _RecentTransactionRow({
+    required this.entry,
     required this.onTap,
   });
 
-  final ExpenseModel expense;
+  final _RecentEntry entry;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
-    final categoryColor = getCategoryColor(expense.category);
-    return Material(
-      color: p.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: BorderSide(color: p.border),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Row(
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: categoryColor.withValues(alpha: 0.14),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  getCategoryIcon(expense.category),
-                  color: categoryColor,
-                  size: 20,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      expense.description.isNotEmpty
-                          ? expense.description
-                          : expense.category,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        color: p.text,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      '${expense.category} · ${formatDateId(expense.date)}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: p.textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
+    final String title;
+    final String subtitle;
+    if (entry.isExpense) {
+      final exp = entry.expense!;
+      title = exp.description.trim().isNotEmpty
+          ? exp.description.trim()
+          : exp.category;
+      subtitle = '${exp.category}, ${formatRelativeDateHeader(exp.date)}';
+    } else {
+      final inc = entry.income!;
+      title = (inc.source?.trim().isNotEmpty ?? false)
+          ? inc.source!.trim()
+          : 'Pendapatan Tambahan';
+      subtitle = 'Pemasukan, ${formatRelativeDateHeader(inc.date)}';
+    }
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: LedgerSpacing.md + 2,
+          vertical: LedgerSpacing.md,
+        ),
+        child: Row(
+          children: [
+            entry.isExpense
+                ? CategoryIconBadge(category: entry.expense!.category)
+                : const CategoryIconBadge.income(),
+            const SizedBox(width: LedgerSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    '-${formatRupiah(expense.amount)}',
-                    style: AppTheme.tabularNumber.copyWith(
-                      color: p.expenseStrong,
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
                       fontSize: 14,
-                      fontWeight: FontWeight.w700,
+                      color: p.text,
                     ),
                   ),
-                  if (expense.receiptUrl != null) ...[
-                    const SizedBox(height: 2),
-                    Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_outlined,
-                          size: 12,
-                          color: p.textMuted,
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          'Struk',
-                          style: TextStyle(fontSize: 11, color: p.textMuted),
-                        ),
-                      ],
-                    ),
-                  ],
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(color: p.textMuted, fontSize: 12),
+                  ),
                 ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 10),
+            Text(
+              entry.isExpense
+                  ? '-${formatRupiah(entry.expense!.amount)}'
+                  : '+${formatRupiah(entry.income!.amount)}',
+              style: AppTheme.tabularNumber.copyWith(
+                color: entry.isExpense ? p.expenseStrong : p.incomeStrong,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1079,20 +875,58 @@ class _DashboardLoadingBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = context.ledger;
     return Column(
-      children: List.generate(
-        4,
-        (index) => Container(
-          height: index == 0 ? 150 : 82,
-          margin: const EdgeInsets.only(bottom: 12),
-          decoration: BoxDecoration(
-            color: p.surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: p.border),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const LedgerSkeletonBox(height: 174, radius: LedgerRadius.card),
+        const SizedBox(height: LedgerSpacing.md),
+        const Row(
+          children: [
+            Expanded(
+              child: LedgerSkeletonBox(height: 92, radius: LedgerRadius.card),
+            ),
+            SizedBox(width: 10),
+            Expanded(
+              child: LedgerSkeletonBox(height: 92, radius: LedgerRadius.card),
+            ),
+          ],
+        ),
+        const SizedBox(height: LedgerSpacing.md + 2),
+        LedgerSkeletonCard(
+          child: Column(
+            children: List.generate(
+              4,
+              (index) => Padding(
+                padding: EdgeInsets.only(
+                  bottom: index == 3 ? 0 : LedgerSpacing.md,
+                ),
+                child: const Row(
+                  children: [
+                    LedgerSkeletonBox(
+                      width: 40,
+                      height: 40,
+                      radius: LedgerRadius.control,
+                    ),
+                    SizedBox(width: LedgerSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          LedgerSkeletonBox(height: 14, width: 140),
+                          SizedBox(height: 6),
+                          LedgerSkeletonBox(height: 11, width: 90),
+                        ],
+                      ),
+                    ),
+                    SizedBox(width: LedgerSpacing.md),
+                    LedgerSkeletonBox(height: 14, width: 72),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
-      ),
+      ],
     );
   }
 }
@@ -1110,10 +944,10 @@ class _DashboardErrorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.ledger;
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(LedgerSpacing.xl),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
         border: Border.all(color: p.expense.withValues(alpha: 0.4)),
       ),
       child: Column(

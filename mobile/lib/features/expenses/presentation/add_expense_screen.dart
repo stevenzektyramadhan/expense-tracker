@@ -16,9 +16,11 @@ class AddExpenseScreen extends ConsumerStatefulWidget {
   const AddExpenseScreen({
     super.key,
     required this.onSuccessNavigateHome,
+    this.embedded = false,
   });
 
   final VoidCallback onSuccessNavigateHome;
+  final bool embedded;
 
   @override
   ConsumerState<AddExpenseScreen> createState() => _AddExpenseScreenState();
@@ -35,6 +37,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   Uint8List? _receiptBytes;
   String? _receiptFilename;
   String? _statusMessage;
+  String? _errorMessage;
   bool _isSubmitting = false;
   CategoryModelData? _categoryModel;
   Timer? _suggestDebounce;
@@ -132,7 +135,6 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final p = context.ledger;
     final amount = parseRupiahInput(_amountController.text);
     final category = _selectedCategory == 'Lainnya' &&
             _customCategoryController.text.trim().isNotEmpty
@@ -141,8 +143,9 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
 
     setState(() {
       _isSubmitting = true;
+      _errorMessage = null;
       _statusMessage =
-          _receiptBytes != null ? 'Mengupload struk...' : 'Menyimpan pengeluaran...';
+          _receiptBytes != null ? 'Mengupload struk…' : 'Menyimpan pengeluaran…';
     });
 
     try {
@@ -156,7 +159,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         );
         receiptPublicId = uploaded.publicId;
         if (mounted) {
-          setState(() => _statusMessage = 'Menyimpan pengeluaran...');
+          setState(() => _statusMessage = 'Menyimpan pengeluaran…');
         }
       }
 
@@ -182,29 +185,13 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
         _categorySuggestion = null;
       });
 
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Pengeluaran berhasil ditambahkan!'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
       widget.onSuccessNavigateHome();
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(e.message),
-          backgroundColor: p.expense,
-        ),
-      );
+      setState(() => _errorMessage = e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menyimpan pengeluaran: $e'),
-          backgroundColor: p.expense,
-        ),
-      );
+      setState(() => _errorMessage = 'Gagal menyimpan pengeluaran: $e');
     } finally {
       if (mounted) {
         setState(() {
@@ -244,117 +231,153 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
       dashboardData?.expenses ?? const [],
     );
 
-    return Form(
-      key: _formKey,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Tambah Pengeluaran',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: p.text,
+    const nominalPresets = [
+      (label: '10rb', value: 10000),
+      (label: '20rb', value: 20000),
+      (label: '50rb', value: 50000),
+      (label: '100rb', value: 100000),
+    ];
+
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (!widget.embedded) ...[
+          Text(
+            'Tambah Pengeluaran',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.4,
+              color: p.text,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            'Catat pengeluaran baru Anda dengan cepat',
+            style: TextStyle(color: p.textMuted, fontSize: 13),
+          ),
+          const SizedBox(height: 14),
+        ],
+        if (dashboardData != null && !hasAllowance) ...[
+          Container(
+            margin: const EdgeInsets.only(bottom: 14),
+            padding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
+            decoration: BoxDecoration(
+              color: p.warningSoft,
+              borderRadius: BorderRadius.circular(LedgerRadius.control),
+              border: Border.all(
+                color: p.warning.withValues(alpha: 0.45),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              'Catat pengeluaran baru Anda dengan cepat',
-              style: TextStyle(color: p.textMuted, fontSize: 13),
-            ),
-            if (dashboardData != null && !hasAllowance) ...[
-              const SizedBox(height: 14),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
+            child: Row(
+              children: [
+                Icon(
+                  Icons.info_outline_rounded,
+                  color: p.warningStrong,
+                  size: 20,
                 ),
-                decoration: BoxDecoration(
-                  color: p.warningSoft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: p.warning.withValues(alpha: 0.45),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Uang saku bulan ini belum diatur. Atur terlebih dahulu sebelum mencatat pengeluaran.',
+                    style: TextStyle(fontSize: 12, color: p.text),
                   ),
                 ),
-                child: Row(
+                TextButton(
+                  onPressed: () => showAllowanceModal(
+                    context,
+                    existingAllowance: null,
+                    initialBaseBudget: 0,
+                  ),
+                  child: const Text('Atur'),
+                ),
+              ],
+            ),
+          ),
+        ],
+        Container(
+          decoration: BoxDecoration(
+            color: p.surface,
+            borderRadius: BorderRadius.circular(LedgerRadius.card),
+            border: Border.all(color: p.border),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      Icons.info_outline_rounded,
-                      color: p.warningStrong,
-                      size: 20,
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Text(
-                        'Uang saku bulan ini belum diatur. Atur terlebih dahulu sebelum mencatat pengeluaran.',
-                        style: TextStyle(fontSize: 12, color: p.text),
+                    Text(
+                      'Jumlah Pengeluaran *',
+                      style: TextStyle(
+                        color: p.textMuted,
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    TextButton(
-                      onPressed: () => showAllowanceModal(
+                    const SizedBox(height: 8),
+                    TextFormField(
+                      controller: _amountController,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [
+                        FilteringTextInputFormatter.digitsOnly,
+                        ThousandSeparatorInputFormatter(),
+                      ],
+                      style: AppTheme.tabularNumber.copyWith(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w700,
+                        color: p.text,
+                      ),
+                      decoration: AppTheme.rupiahDecoration(
                         context,
-                        existingAllowance: null,
-                        initialBaseBudget: 0,
+                        hintText: '0',
+                        fontSize: 22,
                       ),
-                      child: const Text('Atur'),
+                      validator: (value) {
+                        if (parseRupiahInput(value ?? '') <= 0) {
+                          return 'Masukkan nominal pengeluaran lebih dari 0.';
+                        }
+                        return null;
+                      },
+                    ),
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: nominalPresets.map((preset) {
+                        return ActionChip(
+                          label: Text(
+                            preset.label,
+                            style: AppTheme.tabularNumber.copyWith(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: p.primaryStrong,
+                            ),
+                          ),
+                          backgroundColor: p.primarySoft,
+                          side: BorderSide(
+                            color: p.primary.withValues(alpha: 0.25),
+                          ),
+                          shape: const StadiumBorder(),
+                          onPressed: _isSubmitting
+                              ? null
+                              : () {
+                                  _amountController.text = formatRupiah(
+                                    preset.value,
+                                    withPrefix: false,
+                                  );
+                                },
+                        );
+                      }).toList(),
                     ),
                   ],
                 ),
               ),
-            ],
-            const SizedBox(height: 14),
-            Container(
-              decoration: BoxDecoration(
-                color: p.surface,
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: p.border),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Jumlah Pengeluaran *',
-                          style: TextStyle(
-                            color: p.textMuted,
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        TextFormField(
-                          controller: _amountController,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                            ThousandSeparatorInputFormatter(),
-                          ],
-                          style: AppTheme.tabularNumber.copyWith(
-                            fontSize: 22,
-                            fontWeight: FontWeight.w700,
-                            color: p.text,
-                          ),
-                          decoration: AppTheme.rupiahDecoration(
-                            context,
-                            hintText: '0',
-                            fontSize: 22,
-                          ),
-                          validator: (value) {
-                            if (parseRupiahInput(value ?? '') <= 0) {
-                              return 'Masukkan nominal pengeluaran lebih dari 0.';
-                            }
-                            return null;
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
                   Divider(height: 1, color: p.border),
                   Padding(
                     padding: const EdgeInsets.all(14),
@@ -410,7 +433,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                           runSpacing: 8,
                           children: orderedCategories.map((cat) {
                             final isSelected = _selectedCategory == cat;
-                            final catColor = getCategoryColor(cat);
+                            final catColor = getCategoryColor(cat, palette: p);
                             return ChoiceChip(
                               avatar: Icon(
                                 getCategoryIcon(cat),
@@ -454,29 +477,23 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: LedgerSpacing.md),
             Container(
-              padding: const EdgeInsets.all(14),
               decoration: BoxDecoration(
                 color: p.surface,
-                borderRadius: BorderRadius.circular(16),
+                borderRadius: BorderRadius.circular(LedgerRadius.card),
                 border: Border.all(color: p.border),
               ),
+              clipBehavior: Clip.antiAlias,
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   InkWell(
                     onTap: _isSubmitting ? null : _pickDate,
-                    borderRadius: BorderRadius.circular(12),
-                    child: Container(
+                    child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 11,
-                      ),
-                      decoration: BoxDecoration(
-                        color: p.surfaceSubtle,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: p.border),
+                        horizontal: LedgerSpacing.md + 2,
+                        vertical: LedgerSpacing.md,
                       ),
                       child: Row(
                         children: [
@@ -494,7 +511,7 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                                   'Tanggal *',
                                   style: TextStyle(
                                     color: p.textMuted,
-                                    fontSize: 11,
+                                    fontSize: 11.5,
                                     fontWeight: FontWeight.w600,
                                   ),
                                 ),
@@ -519,21 +536,14 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 10),
+                  Divider(height: 1, color: p.border),
                   if (_receiptBytes == null)
                     InkWell(
                       onTap: _isSubmitting ? null : _showReceiptSourceSheet,
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        width: double.infinity,
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 12,
-                        ),
-                        decoration: BoxDecoration(
-                          color: p.surfaceSubtle,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: p.border),
+                          horizontal: LedgerSpacing.md + 2,
+                          vertical: 14,
                         ),
                         child: Row(
                           children: [
@@ -545,10 +555,10 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                             const SizedBox(width: 10),
                             Expanded(
                               child: Text(
-                                'Upload Struk (Opsional) — Galeri / Kamera',
+                                'Upload struk (opsional): galeri atau kamera',
                                 style: TextStyle(
                                   color: p.textMuted,
-                                  fontSize: 12,
+                                  fontSize: 12.5,
                                   fontWeight: FontWeight.w500,
                                 ),
                               ),
@@ -563,42 +573,54 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                       ),
                     )
                   else
-                    Stack(
-                      children: [
-                        ClipRRect(
-                          borderRadius: BorderRadius.circular(12),
-                          child: Image.memory(
-                            _receiptBytes!,
-                            height: 170,
-                            width: double.infinity,
-                            fit: BoxFit.cover,
+                    Padding(
+                      padding: const EdgeInsets.all(LedgerSpacing.md),
+                      child: Stack(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(
+                              LedgerRadius.control,
+                            ),
+                            child: Image.memory(
+                              _receiptBytes!,
+                              height: 170,
+                              width: double.infinity,
+                              fit: BoxFit.cover,
+                            ),
                           ),
-                        ),
-                        Positioned(
-                          top: 8,
-                          right: 8,
-                          child: CircleAvatar(
-                            backgroundColor: Colors.black87,
-                            child: IconButton(
-                              onPressed: _isSubmitting
-                                  ? null
-                                  : () => setState(() {
-                                        _receiptBytes = null;
-                                        _receiptFilename = null;
-                                      }),
-                              icon: const Icon(
-                                Icons.close_rounded,
-                                color: Colors.white,
-                                size: 18,
+                          Positioned(
+                            top: 8,
+                            right: 8,
+                            child: CircleAvatar(
+                              backgroundColor: p.scrim.withValues(alpha: 0.85),
+                              child: IconButton(
+                                onPressed: _isSubmitting
+                                    ? null
+                                    : () => setState(() {
+                                          _receiptBytes = null;
+                                          _receiptFilename = null;
+                                        }),
+                                icon: Icon(
+                                  Icons.close_rounded,
+                                  color: p.onScrim,
+                                  size: 18,
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                 ],
               ),
             ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: LedgerSpacing.md),
+              Text(
+                _errorMessage!,
+                style: TextStyle(color: p.expenseStrong, fontSize: 13),
+              ),
+            ],
             const SizedBox(height: 18),
             ElevatedButton(
               onPressed: _isSubmitting ? null : _submit,
@@ -606,22 +628,32 @@ class _AddExpenseScreenState extends ConsumerState<AddExpenseScreen> {
                   ? Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        const SizedBox(
+                        SizedBox(
                           width: 18,
                           height: 18,
                           child: CircularProgressIndicator(
                             strokeWidth: 2,
-                            color: Colors.white,
+                            color: p.onPrimary,
                           ),
                         ),
                         const SizedBox(width: 10),
-                        Text(_statusMessage ?? 'Menyimpan...'),
+                        Text(_statusMessage ?? 'Menyimpan…'),
                       ],
                     )
                   : const Text('Simpan Pengeluaran'),
             ),
           ],
-        ),
+        );
+
+    if (widget.embedded) {
+      return Form(key: _formKey, child: content);
+    }
+
+    return Form(
+      key: _formKey,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+        child: content,
       ),
     );
   }
@@ -662,11 +694,11 @@ class _CategorySuggestionChip extends StatelessWidget {
           child: OutlinedButton.icon(
             onPressed: (disabled || isApplied) ? null : () => onApply(suggested),
             style: OutlinedButton.styleFrom(
-              backgroundColor: p.primarySoft,
-              foregroundColor: p.primaryStrong,
-              disabledBackgroundColor: p.primarySoft.withValues(alpha: 0.8),
+              backgroundColor: isApplied ? p.primarySoft : p.warningSoft,
+              foregroundColor: isApplied ? p.primaryStrong : p.warningStrong,
+              disabledBackgroundColor: p.primarySoft.withValues(alpha: 0.85),
               disabledForegroundColor: p.primaryStrong,
-              side: BorderSide(color: p.primary),
+              side: BorderSide(color: isApplied ? p.primary : p.brandWarm),
               shape: const StadiumBorder(),
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             ),

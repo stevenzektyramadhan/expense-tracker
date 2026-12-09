@@ -33,7 +33,8 @@ class IncomeScreen extends ConsumerWidget {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.expense,
-                minimumSize: const Size(96, 40),
+                foregroundColor: p.onExpense,
+                minimumSize: const Size(96, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Hapus'),
@@ -48,18 +49,9 @@ class IncomeScreen extends ConsumerWidget {
     try {
       await ref.read(financeRepositoryProvider).deleteIncome(income.id);
       invalidateFinanceQueries(ref);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Pendapatan berhasil dihapus.'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: p.expense),
-      );
+      AppTheme.showErrorSnackBar(context, e.message);
     }
   }
 
@@ -117,7 +109,8 @@ class IncomeScreen extends ConsumerWidget {
                 onPressed: () => showIncomeFormSheet(context),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: p.incomeStrong,
-                  minimumSize: const Size(0, 40),
+                  foregroundColor: p.onIncome,
+                  minimumSize: const Size(0, 44),
                   padding: const EdgeInsets.symmetric(horizontal: 14),
                 ),
                 icon: const Icon(Icons.add_rounded, size: 18),
@@ -221,14 +214,14 @@ class IncomeScreen extends ConsumerWidget {
                                 ),
                               ),
                               const SizedBox(height: 2),
-                              Text(
-                                formatRupiah(total),
-                                style: AppTheme.tabularNumber.copyWith(
-                                  color: total > 0 ? p.incomeStrong : p.text,
-                                  fontSize: 24,
-                                  fontWeight: FontWeight.w800,
+                                Text(
+                                  formatRupiah(total),
+                                  style: AppTheme.tabularNumber.copyWith(
+                                    color: total > 0 ? p.incomeStrong : p.text,
+                                    fontSize: 24,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
-                              ),
                             ],
                           ),
                         ),

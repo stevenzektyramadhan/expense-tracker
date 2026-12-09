@@ -8,11 +8,11 @@ import '../../../core/providers/app_providers.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/update/app_update_dialog.dart';
 import '../../auth/presentation/auth_providers.dart';
-import '../../auth/presentation/update_password_sheet.dart';
 import '../../auth/presentation/widgets/brand_logo.dart';
-import '../../expenses/presentation/add_expense_screen.dart';
-import '../../income/presentation/income_screen.dart';
+import '../../expenses/presentation/record_transaction_screen.dart';
+import '../../profile/presentation/profile_screen.dart';
 import '../../summary/presentation/summary_screen.dart';
+import '../../transactions/presentation/transactions_screen.dart';
 import 'dashboard_screen.dart';
 
 class MainShell extends ConsumerStatefulWidget {
@@ -64,34 +64,19 @@ class _MainShellState extends ConsumerState<MainShell> {
           currentVersion: result.currentVersion,
         );
       } else if (!silent) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              'Aplikasi sudah versi terbaru (v${result.currentVersion}).',
-            ),
-          ),
+        AppTheme.showInfoSnackBar(
+          context,
+          'Aplikasi sudah versi terbaru (v${result.currentVersion}).',
         );
       }
     } catch (e) {
       if (!silent && mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Gagal mengecek pembaruan: $e'),
-            backgroundColor: context.ledger.expense,
-          ),
-        );
+        AppTheme.showErrorSnackBar(context, 'Gagal mengecek pembaruan: $e');
       }
     } finally {
       _isCheckingUpdate = false;
     }
   }
-
-  static const _tabTitles = [
-    'Beranda',
-    'Tambah',
-    'Pemasukan',
-    'Ringkasan',
-  ];
 
   Future<void> _confirmLogout() async {
     final p = context.ledger;
@@ -109,7 +94,8 @@ class _MainShellState extends ConsumerState<MainShell> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.expense,
-                minimumSize: const Size(100, 42),
+                foregroundColor: p.onExpense,
+                minimumSize: const Size(100, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Ya, Keluar'),
@@ -130,122 +116,81 @@ class _MainShellState extends ConsumerState<MainShell> {
     final isDark = Theme.of(context).brightness == Brightness.dark;
 
     final screens = <Widget>[
-      DashboardScreen(
-        onNavigateTab: _selectTab,
-      ),
+      DashboardScreen(onNavigateTab: _selectTab),
       _loadedTabs.contains(1)
-          ? AddExpenseScreen(
+          ? TransactionsScreen(onNavigateTab: _selectTab)
+          : const SizedBox.shrink(),
+      _loadedTabs.contains(2)
+          ? RecordTransactionScreen(
               onSuccessNavigateHome: () => _selectTab(0),
             )
           : const SizedBox.shrink(),
-      _loadedTabs.contains(2)
-          ? const IncomeScreen()
-          : const SizedBox.shrink(),
       _loadedTabs.contains(3)
-          ? SummaryScreen(
-              onNavigateHome: () => _selectTab(0),
+          ? SummaryScreen(onNavigateHome: () => _selectTab(0))
+          : const SizedBox.shrink(),
+      _loadedTabs.contains(4)
+          ? ProfileScreen(
+              onCheckUpdates: () => _checkForUpdates(silent: false),
+              onLogout: _confirmLogout,
             )
           : const SizedBox.shrink(),
     ];
 
     return Scaffold(
       appBar: AppBar(
+        backgroundColor: p.canvas,
         titleSpacing: 16,
-        title: Row(
+        toolbarHeight: 54,
+        title: const Row(
           children: [
-            const BrandTitle(fontSize: 20),
-            Container(
-              width: 1,
-              height: 18,
-              margin: const EdgeInsets.symmetric(horizontal: 10),
-              color: p.border,
-            ),
-            Flexible(
-              child: Text(
-                _tabTitles[_currentIndex],
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: p.textMuted,
-                ),
-              ),
-            ),
+            BrandBadge(size: 30),
+            SizedBox(width: 8),
+            BrandTitle(fontSize: 19),
           ],
         ),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: p.border),
-        ),
         actions: [
-          IconButton(
-            onPressed: () => ref
-                .read(themeModeProvider.notifier)
-                .toggleForBrightness(Theme.of(context).brightness),
-            tooltip: isDark ? 'Mode Terang' : 'Mode Gelap',
-            icon: Icon(
-              isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-              color: p.textMuted,
-              size: 21,
+          Padding(
+            padding: const EdgeInsets.only(right: LedgerSpacing.sm),
+            child: Semantics(
+              button: true,
+              label: isDark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap',
+              child: Tooltip(
+                message: isDark ? 'Mode Terang' : 'Mode Gelap',
+                child: InkWell(
+                  onTap: () => ref
+                      .read(themeModeProvider.notifier)
+                      .toggleForBrightness(Theme.of(context).brightness),
+                  borderRadius: BorderRadius.circular(LedgerRadius.pill),
+                  child: SizedBox(
+                    width: 44,
+                    height: 44,
+                    child: Center(
+                      child: Container(
+                        width: 38,
+                        height: 38,
+                        decoration: BoxDecoration(
+                          color: p.surface,
+                          shape: BoxShape.circle,
+                          border: Border.all(color: p.border),
+                        ),
+                        child: Icon(
+                          isDark
+                              ? Icons.light_mode_outlined
+                              : Icons.dark_mode_outlined,
+                          color: p.text,
+                          size: 19,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-          PopupMenuButton<String>(
-            tooltip: 'Menu Akun',
-            color: p.surface,
-            icon: Icon(Icons.more_vert_rounded, color: p.textMuted),
-            onSelected: (value) {
-              if (value == 'update') {
-                _checkForUpdates(silent: false);
-              } else if (value == 'password') {
-                showUpdatePasswordSheet(context);
-              } else if (value == 'logout') {
-                _confirmLogout();
-              }
-            },
-            itemBuilder: (menuContext) => [
-              PopupMenuItem<String>(
-                value: 'update',
-                child: Row(
-                  children: [
-                    Icon(Icons.system_update_rounded, size: 18, color: p.text),
-                    const SizedBox(width: 10),
-                    const Text('Cek Pembaruan'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'password',
-                child: Row(
-                  children: [
-                    Icon(Icons.lock_reset_rounded, size: 18, color: p.text),
-                    const SizedBox(width: 10),
-                    const Text('Ganti Kata Sandi'),
-                  ],
-                ),
-              ),
-              PopupMenuItem<String>(
-                value: 'logout',
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.logout_rounded,
-                      size: 18,
-                      color: p.expenseStrong,
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Keluar',
-                      style: TextStyle(color: p.expenseStrong),
-                    ),
-                  ],
-                ),
-              ),
-            ],
           ),
         ],
       ),
       body: IndexedStack(index: _currentIndex, children: screens),
-      bottomNavigationBar: _CalmBottomNav(
+      bottomNavigationBar: _EditorialBottomNav(
         currentIndex: _currentIndex,
         onTap: _selectTab,
       ),
@@ -253,8 +198,8 @@ class _MainShellState extends ConsumerState<MainShell> {
   }
 }
 
-class _CalmBottomNav extends StatelessWidget {
-  const _CalmBottomNav({
+class _EditorialBottomNav extends StatelessWidget {
+  const _EditorialBottomNav({
     required this.currentIndex,
     required this.onTap,
   });
@@ -265,88 +210,164 @@ class _CalmBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
-    const items = [
-      (icon: Icons.home_outlined, activeIcon: Icons.home_rounded, label: 'Beranda'),
-      (
-        icon: Icons.add_circle_outline_rounded,
-        activeIcon: Icons.add_circle_rounded,
-        label: 'Tambah',
-      ),
-      (
-        icon: Icons.account_balance_wallet_outlined,
-        activeIcon: Icons.account_balance_wallet_rounded,
-        label: 'Income',
-      ),
-      (
-        icon: Icons.bar_chart_outlined,
-        activeIcon: Icons.bar_chart_rounded,
-        label: 'Ringkasan',
-      ),
-    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
 
     return Container(
       decoration: BoxDecoration(
         color: p.surfaceRaised,
         border: Border(top: BorderSide(color: p.border)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 12,
-            offset: const Offset(0, -2),
-          ),
-        ],
+        boxShadow: isDark
+            ? null
+            : [
+                BoxShadow(
+                  color: p.shadow,
+                  blurRadius: 12,
+                  offset: const Offset(0, -3),
+                ),
+              ],
       ),
       child: SafeArea(
         top: false,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-          child: Row(
-            children: List.generate(items.length, (index) {
-              final item = items[index];
-              final isActive = index == currentIndex;
-              return Expanded(
-                child: InkWell(
-                  onTap: () => onTap(index),
-                  borderRadius: BorderRadius.circular(12),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
-                            vertical: 4,
-                          ),
+        child: Material(
+          type: MaterialType.transparency,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: LedgerSpacing.xs,
+              vertical: 6,
+            ),
+            child: Row(
+              children: [
+                _NavTabSlot(
+                  icon: Icons.home_outlined,
+                  activeIcon: Icons.home_rounded,
+                  label: 'Beranda',
+                  isActive: currentIndex == 0,
+                  onTap: () => onTap(0),
+                ),
+                _NavTabSlot(
+                  icon: Icons.receipt_long_outlined,
+                  activeIcon: Icons.receipt_long_rounded,
+                  label: 'Transaksi',
+                  isActive: currentIndex == 1,
+                  onTap: () => onTap(1),
+                ),
+                Expanded(
+                  child: Center(
+                    heightFactor: 1,
+                    child: Semantics(
+                      button: true,
+                      label: 'Catat Transaksi',
+                      child: InkWell(
+                        onTap: () => onTap(2),
+                        borderRadius: BorderRadius.circular(LedgerRadius.pill),
+                        child: AnimatedContainer(
+                          duration: LedgerMotion.duration(context, 180),
+                          width: 48,
+                          height: 48,
                           decoration: BoxDecoration(
-                            color: isActive ? p.primarySoft : Colors.transparent,
-                            borderRadius: BorderRadius.circular(999),
+                            color: p.brandWarm,
+                            shape: BoxShape.circle,
+                            border: currentIndex == 2
+                                ? Border.all(color: p.primary, width: 2.5)
+                                : null,
+                            boxShadow: isDark
+                                ? null
+                                : [
+                                    BoxShadow(
+                                      color: p.shadow,
+                                      blurRadius: 8,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
                           ),
                           child: Icon(
-                            isActive ? item.activeIcon : item.icon,
-                            size: 21,
-                            color: isActive ? p.primaryStrong : p.textMuted,
+                            Icons.add_rounded,
+                            color: p.onBrandWarm,
+                            size: 26,
                           ),
                         ),
-                        const SizedBox(height: 3),
-                        Text(
-                          item.label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight:
-                                isActive ? FontWeight.w700 : FontWeight.w500,
-                            color: isActive ? p.primaryStrong : p.textMuted,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),
-              );
-            }),
+              _NavTabSlot(
+                icon: Icons.bar_chart_outlined,
+                activeIcon: Icons.bar_chart_rounded,
+                label: 'Ringkasan',
+                isActive: currentIndex == 3,
+                onTap: () => onTap(3),
+              ),
+              _NavTabSlot(
+                icon: Icons.person_outline_rounded,
+                activeIcon: Icons.person_rounded,
+                label: 'Profil',
+                isActive: currentIndex == 4,
+                onTap: () => onTap(4),
+              ),
+            ],
+          ),
+        ),
+        ),
+      ),
+    );
+  }
+}
+
+class _NavTabSlot extends StatelessWidget {
+  const _NavTabSlot({
+    required this.icon,
+    required this.activeIcon,
+    required this.label,
+    required this.isActive,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final IconData activeIcon;
+  final String label;
+  final bool isActive;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.ledger;
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(LedgerRadius.control),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: LedgerSpacing.xs),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AnimatedContainer(
+                duration: LedgerMotion.duration(context, 180),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: LedgerSpacing.md,
+                  vertical: LedgerSpacing.xs,
+                ),
+                decoration: BoxDecoration(
+                  color: isActive ? p.primarySoft : Colors.transparent,
+                  borderRadius: BorderRadius.circular(LedgerRadius.pill),
+                ),
+                child: Icon(
+                  isActive ? activeIcon : icon,
+                  size: 21,
+                  color: isActive ? p.primaryStrong : p.textMuted,
+                ),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
+                  color: isActive ? p.primaryStrong : p.textMuted,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -22,10 +22,10 @@ class SpendingInsightsCard extends StatelessWidget {
 
     final p = context.ledger;
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(LedgerSpacing.lg),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
         border: Border.all(color: p.border),
       ),
       child: Column(
@@ -33,18 +33,10 @@ class SpendingInsightsCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: BoxDecoration(
-                  color: p.primarySoft,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Icon(
-                  Icons.auto_awesome_rounded,
-                  size: 15,
-                  color: p.primaryStrong,
-                ),
+              Icon(
+                Icons.auto_awesome_rounded,
+                size: 18,
+                color: p.primaryStrong,
               ),
               const SizedBox(width: 8),
               Text(
@@ -57,21 +49,21 @@ class SpendingInsightsCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: LedgerSpacing.md),
           if (largestCategory != null)
-            _LargestCategoryBox(insight: largestCategory!),
+            _LargestCategorySection(insight: largestCategory!),
           if (largestCategory != null && sevenDayComparison != null)
-            const SizedBox(height: 8),
+            Divider(height: 22, color: p.border),
           if (sevenDayComparison != null)
-            _SevenDayTrendBox(insight: sevenDayComparison!),
+            _SevenDayTrendSection(insight: sevenDayComparison!),
         ],
       ),
     );
   }
 }
 
-class _LargestCategoryBox extends StatelessWidget {
-  const _LargestCategoryBox({required this.insight});
+class _LargestCategorySection extends StatelessWidget {
+  const _LargestCategorySection({required this.insight});
 
   final LargestCategoryInsight insight;
 
@@ -79,85 +71,78 @@ class _LargestCategoryBox extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.ledger;
     final pct = (insight.share * 100).round();
-    final color = getCategoryColor(insight.category);
+    final color = getCategoryColor(insight.category, palette: p);
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Kategori Terbesar Bulan Ini',
-                style: TextStyle(color: p.textMuted, fontSize: 11),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Kategori Terbesar Bulan Ini',
+              style: TextStyle(color: p.textMuted, fontSize: 11.5),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: p.primarySoft,
+                borderRadius: BorderRadius.circular(LedgerRadius.pill),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: p.primarySoft,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '$pct%',
-                  style: AppTheme.tabularNumber.copyWith(
-                    color: p.primaryStrong,
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Text(
-                  insight.category,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w700,
-                    color: p.text,
-                  ),
-                ),
-              ),
-              Text(
-                formatRupiah(insight.amount),
+              child: Text(
+                '$pct%',
                 style: AppTheme.tabularNumber.copyWith(
-                  fontSize: 14,
+                  color: p.primaryStrong,
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Text(
+                insight.category,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
                   color: p.text,
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 8),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: insight.share.clamp(0.0, 1.0),
-              minHeight: 5,
-              backgroundColor: p.surface,
-              valueColor: AlwaysStoppedAnimation<Color>(color),
             ),
+            Text(
+              formatRupiah(insight.amount),
+              style: AppTheme.tabularNumber.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                color: p.text,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(LedgerRadius.pill),
+          child: LinearProgressIndicator(
+            value: insight.share.clamp(0.0, 1.0),
+            minHeight: 5,
+            backgroundColor: p.surfaceSubtle,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _SevenDayTrendBox extends StatelessWidget {
-  const _SevenDayTrendBox({required this.insight});
+class _SevenDayTrendSection extends StatelessWidget {
+  const _SevenDayTrendSection({required this.insight});
 
   final SevenDayComparisonInsight insight;
 
@@ -180,67 +165,60 @@ class _SevenDayTrendBox extends StatelessWidget {
       SevenDayTrend.equal => (
         'Stabil',
         p.textMuted,
-        p.surface,
+        p.surfaceSubtle,
         Icons.remove_rounded,
       ),
     };
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                'Tren 7 Hari Terakhir',
-                style: TextStyle(color: p.textMuted, fontSize: 11),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                decoration: BoxDecoration(
-                  color: bg,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 12, color: fg),
-                    const SizedBox(width: 4),
-                    Text(
-                      label,
-                      style: TextStyle(
-                        color: fg,
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            formatRupiah(insight.currentTotal),
-            style: AppTheme.tabularNumber.copyWith(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              color: p.text,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Tren 7 Hari Terakhir',
+              style: TextStyle(color: p.textMuted, fontSize: 11.5),
             ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: bg,
+                borderRadius: BorderRadius.circular(LedgerRadius.pill),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(icon, size: 12, color: fg),
+                  const SizedBox(width: 4),
+                  Text(
+                    label,
+                    style: TextStyle(
+                      color: fg,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          formatRupiah(insight.currentTotal),
+          style: AppTheme.tabularNumber.copyWith(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: p.text,
           ),
-          const SizedBox(height: 2),
-          Text(
-            'vs ${formatRupiah(insight.previousTotal)} pada 7 hari sebelumnya',
-            style: TextStyle(color: p.textMuted, fontSize: 11),
-          ),
-        ],
-      ),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          'vs ${formatRupiah(insight.previousTotal)} pada 7 hari sebelumnya',
+          style: TextStyle(color: p.textMuted, fontSize: 11.5),
+        ),
+      ],
     );
   }
 }

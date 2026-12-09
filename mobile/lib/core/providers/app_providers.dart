@@ -59,13 +59,21 @@ class ThemeModeNotifier extends Notifier<ThemeMode> {
   Future<void> toggleForBrightness(Brightness currentBrightness) async {
     final next =
         currentBrightness == Brightness.dark ? ThemeMode.light : ThemeMode.dark;
-    state = next;
+    await setThemeMode(next);
+  }
+
+  Future<void> setThemeMode(ThemeMode mode) async {
+    state = mode;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(
-        _prefKey,
-        next == ThemeMode.dark ? 'dark' : 'light',
-      );
+      if (mode == ThemeMode.system) {
+        await prefs.remove(_prefKey);
+      } else {
+        await prefs.setString(
+          _prefKey,
+          mode == ThemeMode.dark ? 'dark' : 'light',
+        );
+      }
     } catch (_) {
       // Non-fatal.
     }

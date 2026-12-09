@@ -130,12 +130,6 @@ class _AllowanceModalSheetState extends ConsumerState<_AllowanceModalSheet> {
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Uang saku berhasil disimpan.'),
-          backgroundColor: context.ledger.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       final minAmount = e.payload?['minimumBaseAmount'];
       final extra = minAmount is num
@@ -159,24 +153,13 @@ class _AllowanceModalSheetState extends ConsumerState<_AllowanceModalSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
               widget.existingAllowance == null
                   ? 'Atur Uang Saku'
@@ -340,7 +323,7 @@ class _AllowanceModalSheetState extends ConsumerState<_AllowanceModalSheet> {
                         final previewText = !validSpan
                             ? 'Pilih bulan selesai 2–12 bulan dari bulan mulai.'
                             : nominal > 0
-                                ? 'Durasi $span bulan · ~${formatRupiah((nominal / span).round())}/bulan'
+                                ? 'Durasi $span bulan (~${formatRupiah((nominal / span).round())}/bulan)'
                                 : 'Durasi $span bulan';
                         return Text(
                           previewText,
@@ -376,12 +359,12 @@ class _AllowanceModalSheetState extends ConsumerState<_AllowanceModalSheet> {
             ElevatedButton(
               onPressed: _isSaving ? null : _submit,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : const Text('Simpan Uang Saku'),
@@ -415,10 +398,10 @@ class _FrequencyOption extends StatelessWidget {
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: selected ? p.primarySoft : p.surfaceSubtle,
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(LedgerRadius.control),
           border: Border.all(
             color: selected ? p.primary : p.border,
-            width: selected ? 1.5 : 1,
+            width: 1.2,
           ),
         ),
         child: Text(

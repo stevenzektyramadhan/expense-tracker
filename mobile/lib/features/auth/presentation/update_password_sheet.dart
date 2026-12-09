@@ -93,11 +93,10 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
       if (!widget.isFullScreen) {
         Navigator.of(context).pop();
       }
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Kata sandi berhasil diperbarui. Silakan masuk kembali.'),
-          backgroundColor: AppTheme.emeraldDark,
-        ),
+      AppTheme.showInfoSnackBar(
+        context,
+        'Kata sandi berhasil diperbarui. Silakan masuk kembali.',
+        isSuccess: true,
       );
       await authRepo.signOut();
       widget.onCompleted?.call();
@@ -119,7 +118,7 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
     return SingleChildScrollView(
       padding: widget.isFullScreen
           ? EdgeInsets.zero
-          : EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+          : EdgeInsets.fromLTRB(20, 4, 20, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: Column(
@@ -127,20 +126,13 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (!widget.isFullScreen) ...[
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: p.borderStrong,
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              const Text(
+              Text(
                 'Ganti Kata Sandi',
-                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w700),
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: p.text,
+                ),
               ),
               const SizedBox(height: 4),
             ],
@@ -228,19 +220,19 @@ class _UpdatePasswordFormState extends ConsumerState<_UpdatePasswordForm> {
               const SizedBox(height: 12),
               Text(
                 _errorMessage!,
-                style: const TextStyle(color: AppTheme.danger, fontSize: 13),
+                style: TextStyle(color: p.expenseStrong, fontSize: 13),
               ),
             ],
             const SizedBox(height: 20),
             ElevatedButton(
               onPressed: _isSaving ? null : _submit,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : const Text('Simpan Kata Sandi'),
