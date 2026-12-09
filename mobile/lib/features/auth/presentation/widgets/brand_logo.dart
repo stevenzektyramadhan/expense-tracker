@@ -15,7 +15,7 @@ class BrandTitle extends StatelessWidget {
       text: TextSpan(
         style: TextStyle(
           fontSize: fontSize,
-          fontWeight: FontWeight.w800,
+          fontWeight: FontWeight.w700,
           letterSpacing: -0.4,
         ),
         children: [
@@ -45,8 +45,8 @@ class BrandBadge extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
+        color: p.surface,
+        borderRadius: BorderRadius.circular(LedgerRadius.card),
         border: Border.all(color: p.border),
       ),
       clipBehavior: Clip.antiAlias,

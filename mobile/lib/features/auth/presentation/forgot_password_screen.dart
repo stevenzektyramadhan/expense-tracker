@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import 'auth_providers.dart';
+import 'widgets/auth_split_scaffold.dart';
 
 class ForgotPasswordScreen extends ConsumerStatefulWidget {
   const ForgotPasswordScreen({super.key});
@@ -33,23 +34,15 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
           .sendPasswordResetEmail(_emailController.text);
 
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Link reset password telah dikirim ke email Anda.',
-          ),
-          backgroundColor: AppTheme.emeraldDark,
-        ),
+      AppTheme.showInfoSnackBar(
+        context,
+        'Link reset password telah dikirim ke email Anda.',
+        isSuccess: true,
       );
       Navigator.of(context).pop();
     } catch (error) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(formatAuthError(error)),
-          backgroundColor: AppTheme.danger,
-        ),
-      );
+      AppTheme.showErrorSnackBar(context, formatAuthError(error));
     } finally {
       if (mounted) {
         setState(() => _isLoading = false);
@@ -60,80 +53,62 @@ class _ForgotPasswordScreenState extends ConsumerState<ForgotPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Lupa Password')),
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Container(
-                padding: const EdgeInsets.all(24),
-                decoration: BoxDecoration(
-                  color: p.surface,
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: p.border),
-                ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const Text(
-                        'Reset Password',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Masukkan email akun Anda untuk menerima tautan reset password.',
-                        style: TextStyle(
-                          color: p.textMuted,
-                          fontSize: 13,
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        controller: _emailController,
-                        keyboardType: TextInputType.emailAddress,
-                        textInputAction: TextInputAction.done,
-                        onFieldSubmitted: (_) => _isLoading ? null : _submit(),
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          hintText: 'nama@email.com',
-                          prefixIcon: Icon(Icons.mail_outline_rounded),
-                        ),
-                        validator: (value) {
-                          final trimmed = value?.trim() ?? '';
-                          if (trimmed.isEmpty || !trimmed.contains('@')) {
-                            return 'Masukkan email yang valid.';
-                          }
-                          return null;
-                        },
-                      ),
-                      const SizedBox(height: 20),
-                      ElevatedButton(
-                        onPressed: _isLoading ? null : _submit,
-                        child: _isLoading
-                            ? const SizedBox(
-                                width: 20,
-                                height: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text('Kirim Link Reset'),
-                      ),
-                    ],
-                  ),
-                ),
+    return AuthSplitScaffold(
+      title: 'Lupa Password',
+      subtitle: 'Kami akan mengirimkan tautan reset ke emailmu',
+      showBackButton: true,
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Reset Password',
+              style: TextStyle(
+                fontSize: 19,
+                fontWeight: FontWeight.w700,
+                color: p.text,
               ),
             ),
-          ),
+            const SizedBox(height: 6),
+            Text(
+              'Masukkan email akun Anda untuk menerima tautan reset password.',
+              style: TextStyle(color: p.textMuted, fontSize: 13),
+            ),
+            const SizedBox(height: 18),
+            TextFormField(
+              controller: _emailController,
+              keyboardType: TextInputType.emailAddress,
+              textInputAction: TextInputAction.done,
+              onFieldSubmitted: (_) => _isLoading ? null : _submit(),
+              decoration: const InputDecoration(
+                labelText: 'Email',
+                hintText: 'nama@email.com',
+                prefixIcon: Icon(Icons.mail_outline_rounded),
+              ),
+              validator: (value) {
+                final trimmed = value?.trim() ?? '';
+                if (trimmed.isEmpty || !trimmed.contains('@')) {
+                  return 'Masukkan email yang valid.';
+                }
+                return null;
+              },
+            ),
+            const SizedBox(height: 20),
+            ElevatedButton(
+              onPressed: _isLoading ? null : _submit,
+              child: _isLoading
+                  ? SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.2,
+                        color: p.onPrimary,
+                      ),
+                    )
+                  : const Text('Kirim Link Reset'),
+            ),
+          ],
         ),
       ),
     );

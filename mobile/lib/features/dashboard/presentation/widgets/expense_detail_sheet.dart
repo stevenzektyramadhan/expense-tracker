@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/category_icon_badge.dart';
 import '../../../expenses/presentation/edit_expense_sheet.dart';
 import '../../domain/models.dart';
 import '../dashboard_providers.dart';
@@ -52,7 +53,8 @@ class _ExpenseDetailSheetContentState
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.expense,
-                minimumSize: const Size(96, 40),
+                foregroundColor: p.onExpense,
+                minimumSize: const Size(96, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Hapus'),
@@ -72,25 +74,12 @@ class _ExpenseDetailSheetContentState
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Foto struk berhasil dihapus.'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: p.expense),
-      );
+      AppTheme.showErrorSnackBar(context, e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menghapus struk: $e'),
-          backgroundColor: p.expense,
-        ),
-      );
+      AppTheme.showErrorSnackBar(context, 'Gagal menghapus struk: $e');
     } finally {
       if (mounted) {
         setState(() => _isDeletingReceipt = false);
@@ -116,7 +105,8 @@ class _ExpenseDetailSheetContentState
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.expense,
-                minimumSize: const Size(96, 40),
+                foregroundColor: p.onExpense,
+                minimumSize: const Size(96, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Hapus'),
@@ -136,25 +126,12 @@ class _ExpenseDetailSheetContentState
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop();
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Pengeluaran dihapus dan saldo dikembalikan.'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: p.expense),
-      );
+      AppTheme.showErrorSnackBar(context, e.message);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Gagal menghapus pengeluaran: $e'),
-          backgroundColor: p.expense,
-        ),
-      );
+      AppTheme.showErrorSnackBar(context, 'Gagal menghapus pengeluaran: $e');
     } finally {
       if (mounted) {
         setState(() => _isDeleting = false);
@@ -163,11 +140,12 @@ class _ExpenseDetailSheetContentState
   }
 
   void _openReceiptZoom(String url) {
+    final p = context.ledger;
     showDialog<void>(
       context: context,
       builder: (dialogContext) {
         return Dialog(
-          backgroundColor: Colors.black,
+          backgroundColor: p.scrim,
           insetPadding: const EdgeInsets.all(12),
           child: Stack(
             children: [
@@ -178,10 +156,10 @@ class _ExpenseDetailSheetContentState
                 top: 8,
                 right: 8,
                 child: CircleAvatar(
-                  backgroundColor: Colors.black54,
+                  backgroundColor: p.scrim.withValues(alpha: 0.72),
                   child: IconButton(
                     onPressed: () => Navigator.of(dialogContext).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    icon: Icon(Icons.close_rounded, color: p.onScrim),
                   ),
                 ),
               ),
@@ -196,39 +174,21 @@ class _ExpenseDetailSheetContentState
   Widget build(BuildContext context) {
     final p = context.ledger;
     final expense = widget.expense;
-    final categoryColor = getCategoryColor(expense.category);
 
     return SafeArea(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 24),
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 18),
             Row(
               children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: categoryColor.withValues(alpha: 0.14),
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                  child: Icon(
-                    getCategoryIcon(expense.category),
-                    color: categoryColor,
-                  ),
+                CategoryIconBadge(
+                  category: expense.category,
+                  size: 44,
+                  iconSize: 22,
+                  radius: 14,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -247,7 +207,7 @@ class _ExpenseDetailSheetContentState
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${expense.category} · ${formatDateId(expense.date)}',
+                        '${expense.category}, ${formatDateId(expense.date)}',
                         style: TextStyle(
                           color: p.textMuted,
                           fontSize: 13,
@@ -276,7 +236,7 @@ class _ExpenseDetailSheetContentState
                     '-${formatRupiah(expense.amount)}',
                     style: AppTheme.tabularNumber.copyWith(
                       fontSize: 18,
-                      fontWeight: FontWeight.w800,
+                      fontWeight: FontWeight.w700,
                       color: p.expenseStrong,
                     ),
                   ),
@@ -314,12 +274,12 @@ class _ExpenseDetailSheetContentState
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.black54,
+                          color: p.scrim.withValues(alpha: 0.72),
                           borderRadius: BorderRadius.circular(10),
                         ),
-                        child: const Text(
+                        child: Text(
                           'Ketuk untuk perbesar',
-                          style: TextStyle(fontSize: 11, color: Colors.white),
+                          style: TextStyle(fontSize: 11, color: p.onScrim),
                         ),
                       ),
                     ],
@@ -378,15 +338,16 @@ class _ExpenseDetailSheetContentState
                     onPressed: _isDeleting ? null : _confirmDelete,
                     style: ElevatedButton.styleFrom(
                       backgroundColor: p.expense,
+                      foregroundColor: p.onExpense,
                       minimumSize: const Size.fromHeight(46),
                     ),
                     icon: _isDeleting
-                        ? const SizedBox(
+                        ? SizedBox(
                             width: 16,
                             height: 16,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              color: Colors.white,
+                              color: p.onExpense,
                             ),
                           )
                         : const Icon(Icons.delete_outline_rounded, size: 18),

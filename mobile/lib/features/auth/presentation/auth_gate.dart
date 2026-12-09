@@ -73,57 +73,13 @@ class _AuthenticatedEntryState extends ConsumerState<_AuthenticatedEntry> {
     if (fullName != null && fullName.trim().isNotEmpty) return;
 
     _promptShown = true;
-    final controller = TextEditingController();
-    final formKey = GlobalKey<FormState>();
 
     final savedName = await showDialog<String>(
       context: context,
       barrierDismissible: false,
-      builder: (dialogContext) {
-        return AlertDialog(
-          title: const Text('Satu langkah lagi!'),
-          content: Form(
-            key: formKey,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text(
-                  'Demi kenyamanan, boleh kami tahu siapa nama panggilan Anda?',
-                ),
-                const SizedBox(height: 12),
-                TextFormField(
-                  controller: controller,
-                  autofocus: true,
-                  textCapitalization: TextCapitalization.words,
-                  decoration: const InputDecoration(
-                    hintText: 'Masukkan nama Anda...',
-                  ),
-                  validator: (value) {
-                    if (value == null || value.trim().isEmpty) {
-                      return 'Nama tidak boleh kosong!';
-                    }
-                    return null;
-                  },
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            ElevatedButton(
-              onPressed: () {
-                if (formKey.currentState?.validate() ?? false) {
-                  Navigator.of(dialogContext).pop(controller.text.trim());
-                }
-              },
-              child: const Text('Simpan'),
-            ),
-          ],
-        );
-      },
+      builder: (_) => const _MissingNameDialog(),
     );
 
-    controller.dispose();
     if (savedName == null || !mounted) return;
 
     try {
@@ -155,6 +111,68 @@ class _SplashLoadingView extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _MissingNameDialog extends StatefulWidget {
+  const _MissingNameDialog();
+
+  @override
+  State<_MissingNameDialog> createState() => _MissingNameDialogState();
+}
+
+class _MissingNameDialogState extends State<_MissingNameDialog> {
+  final _formKey = GlobalKey<FormState>();
+  final _controller = TextEditingController();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Satu langkah lagi!'),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'Demi kenyamanan, boleh kami tahu siapa nama panggilan Anda?',
+            ),
+            const SizedBox(height: 12),
+            TextFormField(
+              controller: _controller,
+              autofocus: true,
+              textCapitalization: TextCapitalization.words,
+              decoration: const InputDecoration(
+                hintText: 'Masukkan nama Anda…',
+              ),
+              validator: (value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'Nama tidak boleh kosong!';
+                }
+                return null;
+              },
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        ElevatedButton(
+          onPressed: () {
+            if (_formKey.currentState?.validate() ?? false) {
+              Navigator.of(context).pop(_controller.text.trim());
+            }
+          },
+          child: const Text('Simpan'),
+        ),
+      ],
     );
   }
 }

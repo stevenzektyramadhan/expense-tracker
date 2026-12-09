@@ -6,20 +6,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
 import '../../../dashboard/domain/models.dart';
 
-const List<Color> summaryChartPalette = [
-  Color(0xFF0088FE),
-  Color(0xFF00C49F),
-  Color(0xFFFFBB28),
-  Color(0xFFFF8042),
-  Color(0xFF8884D8),
-  Color(0xFFEC4899),
-];
-
-Color getSummaryChartColor(String category, int index) {
+Color getSummaryChartColor(BuildContext context, String category, int index) {
+  final p = context.ledger;
   if (defaultExpenseCategories.contains(category)) {
-    return getCategoryColor(category);
+    return p.categoryColor(category);
   }
-  return summaryChartPalette[index % summaryChartPalette.length];
+  return p.chartColors[index % p.chartColors.length];
 }
 
 class CategoryDonutChart extends StatelessWidget {
@@ -27,18 +19,24 @@ class CategoryDonutChart extends StatelessWidget {
     super.key,
     required this.categories,
     required this.totalAmount,
+    this.size = 210,
+    this.strokeWidth = 34,
   });
 
   final List<CategorySummaryItem> categories;
   final int totalAmount;
+  final double size;
+  final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
     final p = context.ledger;
+    final isCompact = size <= 150;
+
     if (categories.isEmpty || totalAmount <= 0) {
       return Container(
-        width: 190,
-        height: 190,
+        width: isCompact ? size : 190,
+        height: isCompact ? size : 190,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
           color: p.surfaceSubtle,
@@ -46,41 +44,58 @@ class CategoryDonutChart extends StatelessWidget {
         alignment: Alignment.center,
         child: Text(
           'Tidak ada data',
-          style: TextStyle(color: p.textMuted, fontSize: 13),
+          textAlign: TextAlign.center,
+          style: TextStyle(color: p.textMuted, fontSize: isCompact ? 11 : 13),
         ),
       );
     }
 
+    final segmentColors = List<Color>.generate(
+      categories.length,
+      (i) => getSummaryChartColor(context, categories[i].name, i),
+    );
+
     return SizedBox(
-      width: 210,
-      height: 210,
+      width: size,
+      height: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
           CustomPaint(
-            size: const Size.square(210),
+            size: Size.square(size),
             painter: _DonutChartPainter(
               categories: categories,
+              colors: segmentColors,
               totalAmount: totalAmount,
+              strokeWidth: strokeWidth,
             ),
           ),
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Total',
-                style: TextStyle(color: p.textMuted, fontSize: 12),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                formatRupiah(totalAmount),
-                style: AppTheme.tabularNumber.copyWith(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  color: p.text,
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: strokeWidth * 0.7),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Total',
+                  style: TextStyle(
+                    color: p.textMuted,
+                    fontSize: isCompact ? 11 : 12,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 2),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    formatRupiah(totalAmount),
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontSize: isCompact ? 12 : 14,
+                      color: p.text,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -91,16 +106,19 @@ class CategoryDonutChart extends StatelessWidget {
 class _DonutChartPainter extends CustomPainter {
   _DonutChartPainter({
     required this.categories,
+    required this.colors,
     required this.totalAmount,
+    required this.strokeWidth,
   });
 
   final List<CategorySummaryItem> categories;
+  final List<Color> colors;
   final int totalAmount;
+  final double strokeWidth;
 
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    const strokeWidth = 34.0;
     final radius = (math.min(size.width, size.height) - strokeWidth) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
 
@@ -113,7 +131,7 @@ class _DonutChartPainter extends CustomPainter {
 
       final sweep = (item.amount / totalAmount) * (2 * math.pi);
       final paint = Paint()
-        ..color = getSummaryChartColor(item.name, i)
+        ..color = colors[i]
         ..style = PaintingStyle.stroke
         ..strokeWidth = strokeWidth
         ..strokeCap = StrokeCap.butt;
@@ -132,6 +150,8 @@ class _DonutChartPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _DonutChartPainter oldDelegate) {
     return oldDelegate.categories != categories ||
-        oldDelegate.totalAmount != totalAmount;
+        oldDelegate.colors != colors ||
+        oldDelegate.totalAmount != totalAmount ||
+        oldDelegate.strokeWidth != strokeWidth;
   }
 }

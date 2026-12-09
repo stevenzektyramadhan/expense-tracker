@@ -96,7 +96,6 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final p = context.ledger;
     final amount = parseRupiahInput(_amountController.text);
     final category = _selectedCategory == 'Lainnya' &&
             _customCategoryController.text.trim().isNotEmpty
@@ -130,12 +129,6 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: const Text('Pengeluaran berhasil diperbarui.'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -155,24 +148,13 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
               'Edit Pengeluaran',
               style: TextStyle(
@@ -205,20 +187,45 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
               },
             ),
             const SizedBox(height: 14),
-            DropdownButtonFormField<String>(
-              initialValue: _selectedCategory,
-              dropdownColor: p.surface,
-              decoration: const InputDecoration(labelText: 'Kategori'),
-              items: defaultExpenseCategories
-                  .map((c) => DropdownMenuItem(value: c, child: Text(c)))
-                  .toList(),
-              onChanged: _isSaving
-                  ? null
-                  : (value) {
-                      if (value != null) {
-                        setState(() => _selectedCategory = value);
-                      }
-                    },
+            Text(
+              'Kategori *',
+              style: TextStyle(
+                color: p.textMuted,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: defaultExpenseCategories.map((cat) {
+                final isSelected = _selectedCategory == cat;
+                final catColor = getCategoryColor(cat, palette: p);
+                return ChoiceChip(
+                  avatar: Icon(
+                    getCategoryIcon(cat),
+                    size: 15,
+                    color: isSelected ? p.primaryStrong : catColor,
+                  ),
+                  label: Text(cat),
+                  selected: isSelected,
+                  showCheckmark: false,
+                  selectedColor: p.primarySoft,
+                  backgroundColor: p.surfaceSubtle,
+                  side: BorderSide(
+                    color: isSelected ? p.primary : p.border,
+                  ),
+                  labelStyle: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: isSelected ? p.primaryStrong : p.text,
+                  ),
+                  onSelected: _isSaving
+                      ? null
+                      : (_) => setState(() => _selectedCategory = cat),
+                );
+              }).toList(),
             ),
             if (_selectedCategory == 'Lainnya') ...[
               const SizedBox(height: 12),
@@ -270,12 +277,12 @@ class _EditExpenseSheetState extends ConsumerState<_EditExpenseSheet> {
             ElevatedButton(
               onPressed: _isSaving ? null : _submit,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : const Text('Simpan Perubahan'),

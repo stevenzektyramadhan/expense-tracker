@@ -75,7 +75,6 @@ class _IncomeFormSheetState extends ConsumerState<_IncomeFormSheet> {
   Future<void> _submit() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
 
-    final p = context.ledger;
     final amount = parseRupiahInput(_amountController.text);
     setState(() {
       _isSaving = true;
@@ -104,16 +103,6 @@ class _IncomeFormSheetState extends ConsumerState<_IncomeFormSheet> {
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            widget.existingIncome == null
-                ? 'Pendapatan tambahan berhasil dicatat.'
-                : 'Pendapatan tambahan berhasil diperbarui.',
-          ),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -133,25 +122,21 @@ class _IncomeFormSheetState extends ConsumerState<_IncomeFormSheet> {
     final bottomInset = MediaQuery.of(context).viewInsets.bottom;
     final isEdit = widget.existingIncome != null;
 
+    const presets = [
+      (label: '50rb', value: 50000),
+      (label: '100rb', value: 100000),
+      (label: '250rb', value: 250000),
+      (label: '500rb', value: 500000),
+    ];
+
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 24 + bottomInset),
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
               isEdit ? 'Edit Pendapatan Tambahan' : 'Tambah Pendapatan Tambahan',
               style: TextStyle(
@@ -183,6 +168,36 @@ class _IncomeFormSheetState extends ConsumerState<_IncomeFormSheet> {
                 }
                 return null;
               },
+            ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: presets.map((preset) {
+                return ActionChip(
+                  label: Text(
+                    preset.label,
+                    style: AppTheme.tabularNumber.copyWith(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: p.incomeStrong,
+                    ),
+                  ),
+                  backgroundColor: p.incomeSoft,
+                  side: BorderSide(
+                    color: p.income.withValues(alpha: 0.25),
+                  ),
+                  shape: const StadiumBorder(),
+                  onPressed: _isSaving
+                      ? null
+                      : () {
+                          _amountController.text = formatRupiah(
+                            preset.value,
+                            withPrefix: false,
+                          );
+                        },
+                );
+              }).toList(),
             ),
             const SizedBox(height: 14),
             TextFormField(
@@ -225,15 +240,16 @@ class _IncomeFormSheetState extends ConsumerState<_IncomeFormSheet> {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.incomeStrong,
+                foregroundColor: p.onIncome,
               ),
               onPressed: _isSaving ? null : _submit,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: p.onIncome,
                       ),
                     )
                   : Text(isEdit ? 'Simpan Perubahan' : 'Simpan Pendapatan'),

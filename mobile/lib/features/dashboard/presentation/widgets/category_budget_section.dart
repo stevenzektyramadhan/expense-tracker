@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/formatters.dart';
+import '../../../../core/widgets/category_icon_badge.dart';
+import '../../../../core/widgets/ledger_skeleton.dart';
 import '../../domain/models.dart';
 import '../dashboard_providers.dart';
 
@@ -30,13 +32,13 @@ import '../dashboard_providers.dart';
       label: 'Hampir Penuh',
       fg: p.warningStrong,
       bg: p.warningSoft,
-      bar: p.warning,
+      bar: p.brandWarm,
     ),
     _ => (
       label: 'Aman',
       fg: p.incomeStrong,
       bg: p.incomeSoft,
-      bar: p.income,
+      bar: p.brandWarm,
     ),
   };
 }
@@ -62,58 +64,80 @@ class CategoryBudgetSection extends ConsumerWidget {
       ...(budgetsAsync.asData?.value.map((b) => b.category) ?? const []),
     }.toList();
 
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: p.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: p.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Budget Kategori',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                        color: p.text,
-                      ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Budget Kategori',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: p.text,
                     ),
-                    Text(
-                      periodLabel,
-                      style: TextStyle(
-                        color: p.textMuted,
-                        fontSize: 12,
-                      ),
+                  ),
+                  Text(
+                    periodLabel,
+                    style: TextStyle(
+                      color: p.textMuted,
+                      fontSize: 12,
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-              TextButton.icon(
-                onPressed: () => showCategoryBudgetModal(
-                  context,
-                  categories: availableCategories,
-                ),
-                icon: const Icon(Icons.add_rounded, size: 18),
-                label: const Text('Tambah'),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          budgetsAsync.when(
-            loading: () => const Padding(
-              padding: EdgeInsets.symmetric(vertical: 20),
-              child: Center(child: CircularProgressIndicator()),
             ),
-            error: (error, _) => Column(
+            TextButton.icon(
+              onPressed: () => showCategoryBudgetModal(
+                context,
+                categories: availableCategories,
+              ),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Tambah'),
+            ),
+          ],
+        ),
+        const SizedBox(height: LedgerSpacing.sm),
+        budgetsAsync.when(
+          loading: () => LedgerSkeletonCard(
+            child: Column(
+              children: List.generate(
+                2,
+                (index) => Padding(
+                  padding: EdgeInsets.only(
+                    bottom: index == 1 ? 0 : LedgerSpacing.md,
+                  ),
+                  child: const Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        children: [
+                          LedgerSkeletonBox(width: 36, height: 36),
+                          SizedBox(width: 10),
+                          Expanded(child: LedgerSkeletonBox(height: 14)),
+                        ],
+                      ),
+                      SizedBox(height: 10),
+                      LedgerSkeletonBox(height: 7, radius: LedgerRadius.pill),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+          error: (error, _) => Container(
+            padding: const EdgeInsets.all(LedgerSpacing.lg),
+            decoration: BoxDecoration(
+              color: p.surface,
+              borderRadius: BorderRadius.circular(LedgerRadius.card),
+              border: Border.all(color: p.border),
+            ),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -127,66 +151,81 @@ class CategoryBudgetSection extends ConsumerWidget {
                 ),
               ],
             ),
-            data: (budgets) {
-              if (budgets.isEmpty) {
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    vertical: 18,
-                    horizontal: 14,
-                  ),
-                  decoration: BoxDecoration(
-                    color: p.surfaceSubtle,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    'Belum ada batas anggaran per kategori untuk bulan ini. Ketuk + Tambah untuk memantau batas belanja tiap kategori.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: p.textMuted,
-                      fontSize: 12,
-                      height: 1.4,
-                    ),
-                  ),
-                );
-              }
-
-              final alerts = budgets
-                  .where(
-                    (b) =>
-                        b.status == 'warning' ||
-                        b.status == 'limit_reached' ||
-                        b.status == 'exceeded',
-                  )
-                  .toList();
-
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (alerts.isNotEmpty) ...[
-                    _BudgetAlertBanner(alerts: alerts),
-                    const SizedBox(height: 10),
-                  ],
-                  ...budgets.map(
-                    (budget) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _BudgetItemCard(
-                        budget: budget,
-                        onEdit: () => showCategoryBudgetModal(
-                          context,
-                          categories: availableCategories,
-                          existingBudget: budget,
-                        ),
-                        onDelete: () =>
-                            _confirmDeleteBudget(context, ref, budget),
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
           ),
-        ],
-      ),
+          data: (budgets) {
+            if (budgets.isEmpty) {
+              return Container(
+                padding: const EdgeInsets.symmetric(
+                  vertical: LedgerSpacing.xl,
+                  horizontal: LedgerSpacing.lg,
+                ),
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(LedgerRadius.card),
+                  border: Border.all(color: p.border),
+                ),
+                child: Text(
+                  'Belum ada batas anggaran per kategori untuk bulan ini. Ketuk + Tambah untuk memantau batas belanja tiap kategori.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: p.textMuted,
+                    fontSize: 12.5,
+                    height: 1.4,
+                  ),
+                ),
+              );
+            }
+
+            final alerts = budgets
+                .where(
+                  (b) =>
+                      b.status == 'warning' ||
+                      b.status == 'limit_reached' ||
+                      b.status == 'exceeded',
+                )
+                .toList();
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (alerts.isNotEmpty) ...[
+                  _BudgetAlertBanner(alerts: alerts),
+                  const SizedBox(height: LedgerSpacing.sm),
+                ],
+                Container(
+                  decoration: BoxDecoration(
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(LedgerRadius.card),
+                    border: Border.all(color: p.border),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    children: List.generate(budgets.length, (idx) {
+                      final budget = budgets[idx];
+                      final isLast = idx == budgets.length - 1;
+                      return Column(
+                        children: [
+                          _BudgetItemRow(
+                            budget: budget,
+                            onEdit: () => showCategoryBudgetModal(
+                              context,
+                              categories: availableCategories,
+                              existingBudget: budget,
+                            ),
+                            onDelete: () =>
+                                _confirmDeleteBudget(context, ref, budget),
+                          ),
+                          if (!isLast) Divider(height: 1, color: p.border),
+                        ],
+                      );
+                    }),
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 
@@ -212,7 +251,8 @@ class CategoryBudgetSection extends ConsumerWidget {
             ElevatedButton(
               style: ElevatedButton.styleFrom(
                 backgroundColor: p.expense,
-                minimumSize: const Size(96, 40),
+                foregroundColor: p.onExpense,
+                minimumSize: const Size(96, 44),
               ),
               onPressed: () => Navigator.of(dialogContext).pop(true),
               child: const Text('Hapus'),
@@ -229,18 +269,9 @@ class CategoryBudgetSection extends ConsumerWidget {
           .read(financeRepositoryProvider)
           .deleteCategoryBudget(budget.id);
       invalidateFinanceQueries(ref);
-      if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Budget "${budget.category}" dihapus.'),
-          backgroundColor: p.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!context.mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.message), backgroundColor: p.expense),
-      );
+      AppTheme.showErrorSnackBar(context, e.message);
     }
   }
 }
@@ -257,13 +288,14 @@ class _BudgetAlertBanner extends StatelessWidget {
     final fg = hasExceeded ? p.expenseStrong : p.warningStrong;
     final bg = hasExceeded ? p.expenseSoft : p.warningSoft;
     final border = hasExceeded ? p.expense : p.warning;
-    final names = alerts.map((b) => '${b.category} (${b.spentPercent}%)').join(', ');
+    final names =
+        alerts.map((b) => '${b.category} (${b.spentPercent}%)').join(', ');
 
     return Container(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(LedgerSpacing.md),
       decoration: BoxDecoration(
         color: bg,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(LedgerRadius.control),
         border: Border.all(color: border.withValues(alpha: 0.45)),
       ),
       child: Row(
@@ -289,8 +321,8 @@ class _BudgetAlertBanner extends StatelessWidget {
   }
 }
 
-class _BudgetItemCard extends StatelessWidget {
-  const _BudgetItemCard({
+class _BudgetItemRow extends StatelessWidget {
+  const _BudgetItemRow({
     required this.budget,
     required this.onEdit,
     required this.onDelete,
@@ -306,17 +338,20 @@ class _BudgetItemCard extends StatelessWidget {
     final style = categoryBudgetStatusStyle(context, budget.status);
     final isOver = budget.remaining < 0;
 
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: p.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    return Padding(
+      padding: const EdgeInsets.all(LedgerSpacing.md + 2),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(
             children: [
+              CategoryIconBadge(
+                category: budget.category,
+                size: 36,
+                iconSize: 18,
+                radius: LedgerRadius.control,
+              ),
+              const SizedBox(width: 10),
               Expanded(
                 child: Row(
                   children: [
@@ -340,7 +375,7 @@ class _BudgetItemCard extends StatelessWidget {
                       ),
                       decoration: BoxDecoration(
                         color: style.bg,
-                        borderRadius: BorderRadius.circular(999),
+                        borderRadius: BorderRadius.circular(LedgerRadius.pill),
                       ),
                       child: Text(
                         style.label,
@@ -356,29 +391,27 @@ class _BudgetItemCard extends StatelessWidget {
               ),
               IconButton(
                 onPressed: onEdit,
-                icon: Icon(Icons.edit_outlined, size: 17, color: p.textMuted),
-                visualDensity: VisualDensity.compact,
+                icon: Icon(Icons.edit_outlined, size: 18, color: p.textMuted),
                 tooltip: 'Edit budget',
               ),
               IconButton(
                 onPressed: onDelete,
                 icon: Icon(
                   Icons.delete_outline_rounded,
-                  size: 17,
+                  size: 18,
                   color: p.expenseStrong,
                 ),
-                visualDensity: VisualDensity.compact,
                 tooltip: 'Hapus budget',
               ),
             ],
           ),
-          const SizedBox(height: 6),
+          const SizedBox(height: 10),
           ClipRRect(
-            borderRadius: BorderRadius.circular(999),
+            borderRadius: BorderRadius.circular(LedgerRadius.pill),
             child: LinearProgressIndicator(
               value: budget.progressRatio,
-              minHeight: 5,
-              backgroundColor: p.surface,
+              minHeight: 7,
+              backgroundColor: p.surfaceSubtle,
               valueColor: AlwaysStoppedAnimation<Color>(style.bar),
             ),
           ),
@@ -391,7 +424,7 @@ class _BudgetItemCard extends StatelessWidget {
                   'Terpakai ${formatRupiah(budget.spent)} dari ${formatRupiah(budget.amount)}',
                   style: AppTheme.tabularNumber.copyWith(
                     color: p.textMuted,
-                    fontSize: 11,
+                    fontSize: 11.5,
                   ),
                 ),
               ),
@@ -399,7 +432,7 @@ class _BudgetItemCard extends StatelessWidget {
               Text(
                 'Sisa: ${formatRupiah(budget.remaining)}',
                 style: AppTheme.tabularNumber.copyWith(
-                  fontSize: 11,
+                  fontSize: 11.5,
                   fontWeight: FontWeight.w700,
                   color: isOver ? p.expenseStrong : p.text,
                 ),
@@ -492,12 +525,6 @@ class _CategoryBudgetModalContentState
       invalidateFinanceQueries(ref);
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('Budget "$_selectedCategory" disimpan.'),
-          backgroundColor: context.ledger.incomeStrong,
-        ),
-      );
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _errorMessage = e.message);
@@ -520,24 +547,18 @@ class _CategoryBudgetModalContentState
         : [...widget.categories, _selectedCategory];
 
     return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + bottomInset),
+      padding: EdgeInsets.fromLTRB(
+        LedgerSpacing.xl,
+        LedgerSpacing.xs,
+        LedgerSpacing.xl,
+        LedgerSpacing.xxl + bottomInset,
+      ),
       child: Form(
         key: _formKey,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: p.borderStrong,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
             Text(
               widget.existingBudget == null
                   ? 'Tambah Budget Kategori'
@@ -548,7 +569,7 @@ class _CategoryBudgetModalContentState
                 color: p.text,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: LedgerSpacing.lg),
             DropdownButtonFormField<String>(
               initialValue: _selectedCategory,
               dropdownColor: p.surface,
@@ -589,22 +610,22 @@ class _CategoryBudgetModalContentState
               },
             ),
             if (_errorMessage != null) ...[
-              const SizedBox(height: 12),
+              const SizedBox(height: LedgerSpacing.md),
               Text(
                 _errorMessage!,
                 style: TextStyle(color: p.expenseStrong, fontSize: 13),
               ),
             ],
-            const SizedBox(height: 20),
+            const SizedBox(height: LedgerSpacing.xl),
             ElevatedButton(
               onPressed: _isSaving ? null : _save,
               child: _isSaving
-                  ? const SizedBox(
+                  ? SizedBox(
                       width: 20,
                       height: 20,
                       child: CircularProgressIndicator(
                         strokeWidth: 2.2,
-                        color: Colors.white,
+                        color: p.onPrimary,
                       ),
                     )
                   : const Text('Simpan Batas'),
